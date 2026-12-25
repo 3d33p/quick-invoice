@@ -32,6 +32,7 @@ tap "Generate and save"; sleep 5; adb shell am force-stop com.google.android.app
 tap "Share 1 invoice"; sleep 3; shot 8-share; adb shell input keyevent BACK; sleep 1
 adb shell pm disable-user --user 0 com.google.android.apps.docs; sleep 2
 tap "Generate and save"; sleep 4; top; shot 9-noapp; docs noapp
+tap "Share all 2 invoices"; sleep 3; shot 10-shareall; adb shell input keyevent BACK; sleep 1
 adb pull /sdcard/Documents out/docs
 adb exec-out "run-as $P cat files/state.json" > out/state.json
 adb logcat -d | grep -E " E AndroidRuntime|QuickInvoice" > out/crash.txt
