@@ -11,14 +11,14 @@ import androidx.core.content.res.ResourcesCompat
 import app.quickinvoice.core.Invoice
 import app.quickinvoice.core.InvoiceLayout
 import app.quickinvoice.core.Op
-import java.io.File
+import java.io.OutputStream
 
 /** Prints an [Invoice] to a PDF with real, selectable text. */
 class PdfWriter(context: Context) {
     private val regular: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.lato_regular))
     private val bold: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.lato_bold))
 
-    fun write(invoice: Invoice, target: File) {
+    fun write(invoice: Invoice, target: OutputStream) {
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
         // Joined letters like "fi" look nice but come out wrong when copied or searched.
         textPaint.fontFeatureSettings = "'liga' 0"
@@ -46,11 +46,7 @@ class PdfWriter(context: Context) {
                 }
                 document.finishPage(page)
             }
-            target.parentFile?.mkdirs()
-            // Write beside the target first, so a failure never leaves half a PDF behind.
-            val part = File(target.path + ".part")
-            part.outputStream().use(document::writeTo)
-            check(part.renameTo(target)) { "Could not save ${target.name}" }
+            document.writeTo(target)
         } finally {
             document.close()
         }

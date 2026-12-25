@@ -44,7 +44,7 @@ class LogicTest {
         var state = base.copy(tax = base.tax.withPaymentDate(day("2025-01-31")))
         val seen = List(4) {
             val invoice = state.resolve(Mode.TAX, day("2026-12-26"))
-            state = state.advance(Mode.TAX, invoice)
+            state = state.advance(Mode.TAX, invoice, "saved as ${invoice.number}")
             invoice
         }
         assertEquals(listOf("TD-2025-01-28", "TD-2025-02-25", "TD-2025-03-28", "TD-2025-04-27"), seen.map { it.number })
@@ -75,18 +75,16 @@ class LogicTest {
     }
 
     @Test fun filesAreNamedAfterSenderAndMonth() {
-        val basic = base.resolve(Mode.BASIC, day("2027-01-02"))
-        assertEquals("0030/Jane_Doe_2026_December.pdf", basic.filePath())
-        assertEquals("Invoice/Jane_Doe_2026_December.pdf", basic.copy(number = "..").filePath())
+        val invoice = base.resolve(Mode.BASIC, day("2027-01-02"))
+        assertEquals("Jane_Doe_2026_December.pdf", invoice.fileName())
+        assertEquals("Jane_Doe_2026_December_2.pdf", invoice.fileName(2))
+        assertEquals("Invoice_2026_December.pdf", invoice.copy(from = Party(name = "../")).fileName())
+    }
 
-        val dated = base.copy(tax = base.tax.withPaymentDate(day("2025-03-31")))
-        val first = dated.advance(Mode.TAX, dated.resolve(Mode.TAX, day("2025-04-01")))
-        val again = first.copy(tax = first.tax.withPaymentDate(day("2025-03-20")))
-        val second = again.advance(Mode.TAX, again.resolve(Mode.TAX, day("2025-04-01")))
-        assertEquals(
-            listOf("TD-2025-03-28/Jane_Doe_2025_March.pdf", "TD-2025-03-17/Jane_Doe_2025_March_2.pdf"),
-            second.batch,
-        )
+    @Test fun onlyTaxInvoicesJoinTheBatch() {
+        val today = day("2025-04-01")
+        assertEquals(0, base.advance(Mode.BASIC, base.resolve(Mode.BASIC, today), "a").batch.size)
+        assertEquals(listOf("a"), base.advance(Mode.TAX, base.resolve(Mode.TAX, today), "a").batch)
     }
 
     @Test fun longInvoicesPaginate() {

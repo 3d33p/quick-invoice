@@ -1,5 +1,6 @@
 package app.quickinvoice.ui
 
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +27,6 @@ import app.quickinvoice.Event
 import app.quickinvoice.MainViewModel
 import app.quickinvoice.R
 import app.quickinvoice.core.Mode
-import java.io.File
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, val title: String, @DrawableRes val icon: Int, @DrawableRes val selected: Int) {
@@ -38,8 +38,8 @@ private enum class Tab(val label: String, val title: String, @DrawableRes val ic
 @Composable
 fun QuickInvoiceApp(
     model: MainViewModel,
-    onOpen: (File) -> Unit,
-    onShare: (List<File>, String) -> Unit,
+    onOpen: (Uri, Boolean) -> Unit,
+    onShare: (List<Uri>, String) -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val backup by model.backup.collectAsStateWithLifecycle()
@@ -53,7 +53,7 @@ fun QuickInvoiceApp(
     LaunchedEffect(model) {
         model.events.collect { event ->
             when (event) {
-                is Event.Open -> onOpen(event.file)
+                is Event.Open -> onOpen(event.file, event.onlyDefault)
                 is Event.Share -> onShare(event.files, event.type)
                 is Event.Message -> launch {
                     snackbar.currentSnackbarData?.dismiss()

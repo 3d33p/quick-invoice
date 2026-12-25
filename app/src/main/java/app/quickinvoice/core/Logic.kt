@@ -78,27 +78,18 @@ data class Invoice(
     val tax: BigDecimal get() = lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.tax }
     val total: BigDecimal get() = subtotal + tax
 
-    /** The sender and the month the work was done in, like Jane_Doe_2026_December. */
-    private val baseName: String
-        get() = "${from.name.safe('_')}_${month.format(fileMonth)}"
-
     /**
-     * Where the PDF goes, relative to the invoice folder. Each invoice number has its own folder, so
-     * invoices for the same month never overwrite each other. Names already used by [others], which
-     * get shared together with this one, are told apart with _2, _3 and so on.
+     * The sender and the month the work was done in, like Jane_Doe_2026_December.pdf.
+     * [copy] tells apart files that would otherwise share a name.
      */
-    fun filePath(others: List<String> = emptyList()): String {
-        val folder = number.safe('-')
-        val taken = others.filter { it.substringBeforeLast('/', "") != folder }.map { it.substringAfterLast('/') }
-        val names = generateSequence(1) { it + 1 }.map { if (it == 1) "$baseName.pdf" else "${baseName}_$it.pdf" }
-        return "$folder/${names.first { it !in taken }}"
-    }
+    fun fileName(copy: Int = 1): String =
+        from.name.safe() + "_" + month.format(fileMonth) + (if (copy > 1) "_$copy" else "") + ".pdf"
 }
 
 private val fileMonth = DateTimeFormatter.ofPattern("yyyy_MMMM", Locale.ENGLISH)
 
-private fun String.safe(separator: Char) =
-    replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), separator.toString()).trim(separator).ifEmpty { "Invoice" }
+private fun String.safe() =
+    replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), "_").trim('_').ifEmpty { "Invoice" }
 
 fun suggestedMonth(issued: LocalDate): YearMonth =
     YearMonth.from(issued).let { if (issued.dayOfMonth <= PREVIOUS_MONTH_UNTIL) it.minusMonths(1) else it }
@@ -160,8 +151,11 @@ fun Draft.withPaymentDate(date: LocalDate) =
 fun Draft.withTaxIssueDate(date: LocalDate, payment: LocalDate) =
     copy(gapDays = ChronoUnit.DAYS.between(date, payment).toInt())
 
-/** The state after [invoice] was generated: next number, next dates, one-off edits dropped. */
-fun AppState.advance(mode: Mode, invoice: Invoice): AppState {
+/**
+ * The state after [invoice] was generated: next number, next dates, one-off edits dropped.
+ * [savedAs] is where a tax invoice was saved, so the batch can be shared later.
+ */
+fun AppState.advance(mode: Mode, invoice: Invoice, savedAs: String? = null): AppState {
     val draft = draft(mode).copy(issueDate = null, dueDate = null, month = null, from = null, to = null)
     if (mode == Mode.BASIC) return copy(basic = draft.copy(number = incrementNumber(invoice.number)))
 
@@ -174,7 +168,7 @@ fun AppState.advance(mode: Mode, invoice: Invoice): AppState {
             paymentDate = nextMonth.atDay(minOf(day, nextMonth.lengthOfMonth())).toString(),
             paymentDay = day,
         ),
-        batch = invoice.filePath(batch).let { batch - it + it },
+        batch = if (savedAs == null) batch else batch - savedAs + savedAs,
         issuedTaxNumbers = (issuedTaxNumbers - invoice.number + invoice.number).takeLast(500),
     )
 }
