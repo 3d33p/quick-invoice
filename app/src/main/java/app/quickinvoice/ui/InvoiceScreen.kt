@@ -114,10 +114,14 @@ fun InvoiceScreen(mode: Mode, state: AppState, model: MainViewModel, modifier: M
             if (model.busy) {
                 LoadingIndicator(Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary)
             } else {
-                AppIcon(R.drawable.ic_share)
+                AppIcon(if (mode == Mode.BASIC) R.drawable.ic_receipt else R.drawable.ic_share)
                 Spacer(Modifier.size(12.dp))
                 Text(
-                    if (mode == Mode.TAX && !state.shareEachTax) "Generate PDF" else "Generate and share",
+                    when {
+                        mode == Mode.BASIC -> "Generate and open"
+                        state.shareEachTax -> "Generate and share"
+                        else -> "Generate PDF"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
@@ -171,6 +175,10 @@ private fun LastInvoiceCard(mode: Mode, model: MainViewModel) {
                     onClick = { model.undo(mode) },
                     colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
                 ) { Text("Undo") }
+                TextButton(
+                    onClick = { model.openLast(mode) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+                ) { Text("Open") }
                 FilledTonalIconButton({ model.shareLast(mode) }) {
                     AppIcon(R.drawable.ic_share, "Share the last invoice again")
                 }
@@ -405,6 +413,7 @@ private fun TermsSection(mode: Mode, draft: Draft, invoice: Invoice, edit: ((Dra
             "Terms (optional)", expandTokens(draft.terms, invoice.month),
             { text -> edit { it.copy(terms = collapseTokens(text, invoice.month)) } },
             lines = if (mode == Mode.TAX) 3 else 2,
+            hint = "Prints at the bottom of the PDF under \"Terms\"",
         )
         if (mode == Mode.TAX) {
             TokenHint(draft.terms, "The service period changes with the service month", "Add the service period") {

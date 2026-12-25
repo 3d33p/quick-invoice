@@ -77,9 +77,28 @@ data class Invoice(
     val subtotal: BigDecimal get() = lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.net }
     val tax: BigDecimal get() = lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.tax }
     val total: BigDecimal get() = subtotal + tax
-    val fileName: String
-        get() = "Invoice " + number.trim().replace(Regex("[^\\p{L}\\p{N}._ -]"), "-") + ".pdf"
+
+    /** The sender and the month the work was done in, like Jane_Doe_2026_December. */
+    private val baseName: String
+        get() = "${from.name.safe('_')}_${month.format(fileMonth)}"
+
+    /**
+     * Where the PDF goes, relative to the invoice folder. Each invoice number has its own folder, so
+     * invoices for the same month never overwrite each other. Names already used by [others], which
+     * get shared together with this one, are told apart with _2, _3 and so on.
+     */
+    fun filePath(others: List<String> = emptyList()): String {
+        val folder = number.safe('-')
+        val taken = others.filter { it.substringBeforeLast('/', "") != folder }.map { it.substringAfterLast('/') }
+        val names = generateSequence(1) { it + 1 }.map { if (it == 1) "$baseName.pdf" else "${baseName}_$it.pdf" }
+        return "$folder/${names.first { it !in taken }}"
+    }
 }
+
+private val fileMonth = DateTimeFormatter.ofPattern("yyyy_MMMM", Locale.ENGLISH)
+
+private fun String.safe(separator: Char) =
+    replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), separator.toString()).trim(separator).ifEmpty { "Invoice" }
 
 fun suggestedMonth(issued: LocalDate): YearMonth =
     YearMonth.from(issued).let { if (issued.dayOfMonth <= PREVIOUS_MONTH_UNTIL) it.minusMonths(1) else it }
@@ -155,7 +174,7 @@ fun AppState.advance(mode: Mode, invoice: Invoice): AppState {
             paymentDate = nextMonth.atDay(minOf(day, nextMonth.lengthOfMonth())).toString(),
             paymentDay = day,
         ),
-        batch = batch - invoice.fileName + invoice.fileName,
+        batch = invoice.filePath(batch).let { batch - it + it },
         issuedTaxNumbers = (issuedTaxNumbers - invoice.number + invoice.number).takeLast(500),
     )
 }

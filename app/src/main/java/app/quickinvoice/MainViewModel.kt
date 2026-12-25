@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 
 sealed interface Event {
     data class Share(val files: List<File>, val type: String) : Event
+    data class Open(val file: File) : Event
     data class Message(val text: String) : Event
 }
 
@@ -73,11 +74,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         busy = true
         viewModelScope.launch {
             try {
-                val file = File(store.invoiceDir, invoice.fileName)
+                val path = invoice.filePath(if (mode == Mode.TAX) before.batch else emptyList())
+                val file = checkNotNull(store.invoiceFile(path))
                 withContext(Dispatchers.IO) { pdf.write(invoice, file) }
                 update { it.advance(mode, invoice) }
                 last = last + (mode to LastInvoice(file, invoice.number, before))
-                if (mode == Mode.BASIC || before.shareEachTax) share(listOf(file))
+                if (mode == Mode.BASIC) open(file) else if (before.shareEachTax) share(listOf(file))
             } catch (e: Exception) {
                 Log.e("QuickInvoice", "Making the PDF failed", e)
                 message("Couldn't make the PDF: ${e.message ?: "unknown error"}")
@@ -100,12 +102,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         message("Back to ${made.number}")
     }
 
+    fun openLast(mode: Mode) {
+        last[mode]?.let { open(it.file) }
+    }
+
     fun shareLast(mode: Mode) {
         last[mode]?.let { share(listOf(it.file)) }
     }
 
     fun shareBatch() {
-        val files = state.value.batch.map { File(store.invoiceDir, File(it).name) }.filter(File::exists)
+        val files = state.value.batch.mapNotNull(store::invoiceFile).filter(File::exists)
         if (files.isEmpty()) message("Those PDFs are no longer on this phone") else share(files)
     }
 
@@ -154,6 +160,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         store.restore(found)
         last = emptyMap()
         message("Backup restored")
+    }
+
+    private fun open(file: File) {
+        _events.trySend(Event.Open(file))
     }
 
     private fun share(files: List<File>) {

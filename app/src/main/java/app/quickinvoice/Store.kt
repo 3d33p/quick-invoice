@@ -45,7 +45,11 @@ class Store(private val context: Context) {
     private val saveLock = Any()
     private var pending: Job? = null
 
-    val invoiceDir = File(context.filesDir, "invoices")
+    private val invoiceDir = File(context.filesDir, "invoices").canonicalFile
+
+    /** Paths can come from a restored backup, so they must not lead out of the invoice folder. */
+    fun invoiceFile(path: String): File? =
+        File(invoiceDir, path).canonicalFile.takeIf { it.startsWith(invoiceDir) && it != invoiceDir }
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<AppState> = _state.asStateFlow()
@@ -175,7 +179,7 @@ class Store(private val context: Context) {
 
     fun restore(state: AppState) = update {
         // PDFs aren't part of the backup, so only list those that exist on this phone.
-        state.copy(batch = state.batch.filter { name -> File(invoiceDir, File(name).name).exists() })
+        state.copy(batch = state.batch.filter { invoiceFile(it)?.exists() == true })
     }
 
     // endregion

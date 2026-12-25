@@ -62,7 +62,7 @@ data class AppState(
         items = listOf(LineItem(description = "Software Development Services")),
         terms = "Service Period: {period}\nPlace of Supply: Outside India\nPayment Method: Bank Transfer",
     ),
-    /** File names of tax invoices made since the batch was last cleared. */
+    /** Paths, inside the invoice folder, of tax invoices made since the batch was last cleared. */
     val batch: List<String> = emptyList(),
     val issuedTaxNumbers: List<String> = emptyList(),
     val shareEachTax: Boolean = true,
