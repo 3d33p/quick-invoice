@@ -177,7 +177,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun share(files: List<Uri>) {
-        _events.trySend(Event.Share(files, "application/pdf"))
+        viewModelScope.launch {
+            try {
+                val copies = withContext(Dispatchers.IO) { pdfs.copiesForSharing(files) }
+                _events.send(Event.Share(copies, "application/pdf"))
+            } catch (e: Exception) {
+                Log.w("QuickInvoice", "Preparing to share failed", e)
+                message("That PDF is no longer on this phone")
+            }
+        }
     }
 
     private fun message(text: String) {
