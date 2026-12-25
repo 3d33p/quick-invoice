@@ -22,6 +22,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -166,7 +167,10 @@ private fun LastInvoiceCard(mode: Mode, model: MainViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Made ${last?.number.orEmpty()}", Modifier.weight(1f))
-                TextButton(onClick = { model.undo(mode) }) { Text("Undo") }
+                TextButton(
+                    onClick = { model.undo(mode) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+                ) { Text("Undo") }
                 FilledTonalIconButton({ model.shareLast(mode) }) {
                     AppIcon(R.drawable.ic_share, "Share the last invoice again")
                 }
