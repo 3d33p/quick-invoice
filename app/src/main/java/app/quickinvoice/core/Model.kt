@@ -1,0 +1,73 @@
+package app.quickinvoice.core
+
+import kotlinx.serialization.Serializable
+
+enum class Mode { BASIC, TAX }
+
+/** You or a client. [address] holds one printed line per text line. */
+@Serializable
+data class Party(
+    val id: String = "",
+    val name: String = "",
+    val address: String = "",
+    val email: String = "",
+    val taxNumber: String = "",
+)
+
+/** [description] may contain the {month} and {period} tokens. */
+@Serializable
+data class LineItem(
+    val description: String = "",
+    val quantity: String = "1",
+    val price: String = "",
+    val tax: String = "",
+)
+
+/**
+ * What the form for one template remembers between invoices.
+ * Nullable fields are "automatic" until the user overrides them for the current invoice.
+ */
+@Serializable
+data class Draft(
+    /** Basic: the next number. Tax: blank means "prefix + invoice date". */
+    val number: String = "",
+    val prefix: String = "",
+    val currency: String = "$",
+    val clientId: String? = null,
+    val items: List<LineItem> = listOf(LineItem()),
+    val terms: String = "",
+    val issueDate: String? = null,
+    val dueDate: String? = null,
+    val month: String? = null,
+    val from: Party? = null,
+    val to: Party? = null,
+    // Tax template only
+    val paymentDate: String? = null,
+    /** Day of month the payment usually lands on, so 31 Jan -> 28 Feb -> 31 Mar works. */
+    val paymentDay: Int = 0,
+    val gapDays: Int = 3,
+)
+
+@Serializable
+data class AppState(
+    val version: Int = 1,
+    val sender: Party = Party(id = "me"),
+    val clients: List<Party> = emptyList(),
+    val basic: Draft = Draft(
+        number = "0001",
+        items = listOf(LineItem(description = "Programming in {month}")),
+    ),
+    val tax: Draft = Draft(
+        prefix = "TD-",
+        items = listOf(LineItem(description = "Software Development Services")),
+        terms = "Service Period: {period}\nPlace of Supply: Outside India\nPayment Method: Bank Transfer",
+    ),
+    /** File names of tax invoices made since the batch was last cleared. */
+    val batch: List<String> = emptyList(),
+    val issuedTaxNumbers: List<String> = emptyList(),
+    val shareEachTax: Boolean = true,
+) {
+    fun draft(mode: Mode) = if (mode == Mode.BASIC) basic else tax
+    fun withDraft(mode: Mode, draft: Draft) =
+        if (mode == Mode.BASIC) copy(basic = draft) else copy(tax = draft)
+}

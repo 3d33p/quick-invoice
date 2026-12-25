@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Quick Invoice</string>
+    <color name="ic_launcher_background">#00696D</color>
+    <style name="Theme.QuickInvoice" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+    <color name="window">#F4FBFA</color>
+</resources>

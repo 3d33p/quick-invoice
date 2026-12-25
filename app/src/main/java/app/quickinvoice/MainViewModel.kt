@@ -1,0 +1,166 @@
+package app.quickinvoice
+
+import android.app.Application
+import android.net.Uri
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.quickinvoice.core.AppState
+import app.quickinvoice.core.Draft
+import app.quickinvoice.core.Mode
+import app.quickinvoice.core.advance
+import app.quickinvoice.core.problem
+import app.quickinvoice.core.resolve
+import java.io.File
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface Event {
+    data class Share(val files: List<File>, val type: String) : Event
+    data class Message(val text: String) : Event
+}
+
+/** The invoice made last with a template, so it can be shared again or taken back. */
+data class LastInvoice(val file: File, val number: String, val before: AppState)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = (app as App).store
+    private val pdf by lazy { PdfWriter(app) }
+
+    val state = store.state
+    val backup = store.backup
+
+    var today: LocalDate by mutableStateOf(LocalDate.now())
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var last by mutableStateOf(emptyMap<Mode, LastInvoice>())
+        private set
+    var pendingRestore by mutableStateOf<AppState?>(null)
+        private set
+
+    private val _events = Channel<Event>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
+
+    init {
+        // One-off dates belong to the day they were picked, not to the next time the app starts.
+        update { it.copy(basic = it.basic.copy(issueDate = null, dueDate = null, month = null)) }
+    }
+
+    fun update(transform: (AppState) -> AppState) = store.update(transform)
+
+    fun updateDraft(mode: Mode, transform: (Draft) -> Draft) =
+        update { it.withDraft(mode, transform(it.draft(mode))) }
+
+    fun onResume() {
+        today = LocalDate.now()
+    }
+
+    fun onStop() = store.flush()
+
+    fun generate(mode: Mode) {
+        if (busy) return
+        val before = state.value
+        val invoice = before.resolve(mode, today)
+        invoice.problem()?.let { return message(it) }
+        busy = true
+        viewModelScope.launch {
+            try {
+                val file = File(store.invoiceDir, invoice.fileName)
+                withContext(Dispatchers.IO) { pdf.write(invoice, file) }
+                update { it.advance(mode, invoice) }
+                last = last + (mode to LastInvoice(file, invoice.number, before))
+                if (mode == Mode.BASIC || before.shareEachTax) share(listOf(file))
+            } catch (e: Exception) {
+                Log.e("QuickInvoice", "Making the PDF failed", e)
+                message("Couldn't make the PDF: ${e.message ?: "unknown error"}")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /** Puts the form back to how it was before the last invoice, number included. */
+    fun undo(mode: Mode) {
+        val made = last[mode] ?: return
+        update {
+            it.withDraft(mode, made.before.draft(mode)).let { state ->
+                if (mode == Mode.BASIC) state
+                else state.copy(batch = made.before.batch, issuedTaxNumbers = made.before.issuedTaxNumbers)
+            }
+        }
+        last = last - mode
+        message("Back to ${made.number}")
+    }
+
+    fun shareLast(mode: Mode) {
+        last[mode]?.let { share(listOf(it.file)) }
+    }
+
+    fun shareBatch() {
+        val files = state.value.batch.map { File(store.invoiceDir, File(it).name) }.filter(File::exists)
+        if (files.isEmpty()) message("Those PDFs are no longer on this phone") else share(files)
+    }
+
+    fun clearBatch() = update { it.copy(batch = emptyList()) }
+
+    fun connectBackup(uri: Uri) {
+        viewModelScope.launch {
+            val connected = withContext(Dispatchers.IO) { store.connect(uri) }
+            message(
+                when {
+                    !connected -> "That location can't be used for automatic backup"
+                    backup.value.failed -> "Connected, but the first backup failed"
+                    else -> "Automatic backup is on"
+                },
+            )
+        }
+    }
+
+    fun disconnectBackup() = store.disconnect()
+
+    fun backUpNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            store.backUpNow()
+            message(if (backup.value.failed) "Backup failed. Is the file still there?" else "Backed up")
+        }
+    }
+
+    fun exportBackup() {
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) { store.exportFile("quick-invoice-backup-$today.json") }
+            _events.send(Event.Share(listOf(file), "application/json"))
+        }
+    }
+
+    fun openBackup(uri: Uri) {
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) { store.readBackup(uri) }
+            if (found == null) message("That file isn't a Quick Invoice backup") else pendingRestore = found
+        }
+    }
+
+    fun finishRestore(accept: Boolean) {
+        val found = pendingRestore
+        pendingRestore = null
+        if (!accept || found == null) return
+        store.restore(found)
+        last = emptyMap()
+        message("Backup restored")
+    }
+
+    private fun share(files: List<File>) {
+        _events.trySend(Event.Share(files, "application/pdf"))
+    }
+
+    private fun message(text: String) {
+        _events.trySend(Event.Message(text))
+    }
+}

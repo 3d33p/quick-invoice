@@ -1,0 +1,4 @@
+<paths>
+    <files-path name="invoices" path="invoices/" />
+    <cache-path name="backups" path="backups/" />
+</paths>

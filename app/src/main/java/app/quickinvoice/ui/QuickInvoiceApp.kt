@@ -1,0 +1,86 @@
+package app.quickinvoice.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.quickinvoice.Event
+import app.quickinvoice.MainViewModel
+import app.quickinvoice.R
+import app.quickinvoice.core.Mode
+import java.io.File
+import kotlinx.coroutines.launch
+
+private enum class Tab(val label: String, val title: String, @DrawableRes val icon: Int, @DrawableRes val selected: Int) {
+    Invoice("Invoice", "Invoice", R.drawable.ic_receipt, R.drawable.ic_receipt_fill),
+    Tax("Tax", "Tax invoices", R.drawable.ic_tax, R.drawable.ic_tax_fill),
+    Details("Details", "Details", R.drawable.ic_details, R.drawable.ic_details_fill),
+}
+
+@Composable
+fun QuickInvoiceApp(model: MainViewModel, onShare: (List<File>, String) -> Unit) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val backup by model.backup.collectAsStateWithLifecycle()
+    var tab by rememberSaveable {
+        // Nothing can be generated without a name, so a new install starts in Details.
+        mutableStateOf(if (model.state.value.sender.name.isBlank()) Tab.Details else Tab.Invoice)
+    }
+    val snackbar = remember { SnackbarHostState() }
+    val tabStates = rememberSaveableStateHolder()
+
+    LaunchedEffect(model) {
+        model.events.collect { event ->
+            when (event) {
+                is Event.Share -> onShare(event.files, event.type)
+                is Event.Message -> launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(event.text)
+                }
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(tab.title) }) },
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            ShortNavigationBar {
+                Tab.entries.forEach { item ->
+                    ShortNavigationBarItem(
+                        selected = tab == item,
+                        onClick = { tab = item },
+                        icon = { AppIcon(if (tab == item) item.selected else item.icon) },
+                        label = { Text(item.label) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
+        tabStates.SaveableStateProvider(tab.name) {
+            when (tab) {
+                Tab.Invoice -> InvoiceScreen(Mode.BASIC, state, model, modifier)
+                Tab.Tax -> InvoiceScreen(Mode.TAX, state, model, modifier)
+                Tab.Details -> DetailsScreen(state, backup, model, modifier)
+            }
+        }
+    }
+}
