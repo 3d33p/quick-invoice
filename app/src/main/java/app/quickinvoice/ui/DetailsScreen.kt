@@ -129,6 +129,8 @@ private fun BackupSection(backup: BackupStatus, model: MainViewModel) {
                         "itself whenever your details, clients or invoice numbers change."
                 backup.failed -> "The last backup to ${backup.fileName} failed. The app will try again."
                 backup.lastBackup == 0L -> "Backing up to ${backup.fileName}"
+                System.currentTimeMillis() - backup.lastBackup < DateUtils.MINUTE_IN_MILLIS ->
+                    "${backup.fileName}, backed up just now"
                 else -> "${backup.fileName}, backed up " + DateUtils.getRelativeTimeSpanString(
                     backup.lastBackup, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
                 ).toString().replaceFirstChar(Char::lowercase)

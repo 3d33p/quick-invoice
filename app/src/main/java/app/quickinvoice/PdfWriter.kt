@@ -20,6 +20,8 @@ class PdfWriter(context: Context) {
 
     fun write(invoice: Invoice, target: File) {
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
+        // Joined letters like "fi" look nice but come out wrong when copied or searched.
+        textPaint.fontFeatureSettings = "'liga' 0"
         fun Paint.style(isBold: Boolean, size: Float) = apply {
             typeface = if (isBold) bold else regular
             textSize = size
