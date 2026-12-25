@@ -74,6 +74,21 @@ class LogicTest {
         assertEquals("A {period}", collapseTokens(expandTokens("A {period}", month), month))
     }
 
+    @Test fun filesAreNamedAfterSenderAndMonth() {
+        val basic = base.resolve(Mode.BASIC, day("2027-01-02"))
+        assertEquals("0030/Jane_Doe_2026_December.pdf", basic.filePath())
+        assertEquals("Invoice/Jane_Doe_2026_December.pdf", basic.copy(number = "..").filePath())
+
+        val dated = base.copy(tax = base.tax.withPaymentDate(day("2025-03-31")))
+        val first = dated.advance(Mode.TAX, dated.resolve(Mode.TAX, day("2025-04-01")))
+        val again = first.copy(tax = first.tax.withPaymentDate(day("2025-03-20")))
+        val second = again.advance(Mode.TAX, again.resolve(Mode.TAX, day("2025-04-01")))
+        assertEquals(
+            listOf("TD-2025-03-28/Jane_Doe_2025_March.pdf", "TD-2025-03-17/Jane_Doe_2025_March_2.pdf"),
+            second.batch,
+        )
+    }
+
     @Test fun longInvoicesPaginate() {
         val many = base.copy(basic = base.basic.copy(items = List(40) { LineItem("Work item number $it", "2", "10.5", "19") }, terms = "Pay soon"))
         val invoice = many.resolve(Mode.BASIC, day("2026-11-30"))

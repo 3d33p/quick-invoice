@@ -36,7 +36,11 @@ private enum class Tab(val label: String, val title: String, @DrawableRes val ic
 }
 
 @Composable
-fun QuickInvoiceApp(model: MainViewModel, onShare: (List<File>, String) -> Unit) {
+fun QuickInvoiceApp(
+    model: MainViewModel,
+    onOpen: (File) -> Unit,
+    onShare: (List<File>, String) -> Unit,
+) {
     val state by model.state.collectAsStateWithLifecycle()
     val backup by model.backup.collectAsStateWithLifecycle()
     var tab by rememberSaveable {
@@ -49,6 +53,7 @@ fun QuickInvoiceApp(model: MainViewModel, onShare: (List<File>, String) -> Unit)
     LaunchedEffect(model) {
         model.events.collect { event ->
             when (event) {
+                is Event.Open -> onOpen(event.file)
                 is Event.Share -> onShare(event.files, event.type)
                 is Event.Message -> launch {
                     snackbar.currentSnackbarData?.dismiss()

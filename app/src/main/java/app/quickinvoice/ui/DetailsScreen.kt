@@ -38,6 +38,8 @@ import java.util.UUID
 
 @Composable
 fun DetailsScreen(state: AppState, backup: BackupStatus, model: MainViewModel, modifier: Modifier = Modifier) {
+    // Folded once filled in; a new install starts with the empty fields showing.
+    var openSender by rememberSaveable { mutableStateOf(state.sender.name.isBlank()) }
     var openClient by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -45,8 +47,27 @@ fun DetailsScreen(state: AppState, backup: BackupStatus, model: MainViewModel, m
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Section("Your details") {
-            PartyFields(state.sender) { sender -> model.update { it.copy(sender = sender) } }
+        Section(
+            "Your details",
+            action = {
+                IconButton({ openSender = !openSender }) {
+                    if (openSender) AppIcon(R.drawable.ic_check, "Done editing your details")
+                    else AppIcon(R.drawable.ic_edit, "Edit your details")
+                }
+            },
+        ) {
+            AnimatedVisibility(!openSender) {
+                Text(
+                    state.sender.name.ifBlank { "Not filled in yet" },
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            AnimatedVisibility(openSender) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PartyFields(state.sender) { sender -> model.update { it.copy(sender = sender) } }
+                }
+            }
         }
 
         state.clients.forEach { client ->
