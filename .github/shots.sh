@@ -22,11 +22,17 @@ adb shell am force-stop $P
 adb push /tmp/state.json /data/local/tmp/state.json; adb shell "run-as $P cp /data/local/tmp/state.json files/state.json"
 adb shell am start -W -n $P/.MainActivity; sleep 4; shot 2-invoice
 adb shell input swipe 500 1500 500 500 300; sleep 1; shot 3-invoice-scrolled
-tap "Generate and open"; sleep 6; shot 4-open; adb shell dumpsys activity activities | grep -m3 -E "topResumedActivity|ResumedActivity" >> out/log.txt
-adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; adb shell input swipe 500 700 500 1700 300; sleep 1; shot 5-after
-adb shell input swipe 500 1900 500 200 200; adb shell input swipe 500 1900 500 200 200; sleep 1; shot 6-terms
-tap "Tax"; tap "Generate and share"; sleep 3; shot 7-taxshare; adb shell input keyevent BACK; sleep 1
-tap "Details"; shot 8-details; tap "Edit your details"; shot 9-edit
-adb shell "run-as $P find files/invoices -type f" > out/files.txt; adb exec-out "run-as $P cat files/state.json" > out/state.json
+docs() { echo "== $1" >> out/files.txt; adb shell ls -l /sdcard/Documents >> out/files.txt 2>&1; adb shell "run-as $P find files cache -name '*.pdf'" >> out/files.txt; }
+top() { adb shell dumpsys activity activities | grep -m1 topResumedActivity | tee -a out/log.txt; }
+adb shell "run-as $P mkdir -p files/invoices/0030; run-as $P touch files/invoices/0030/old.pdf"; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 3; docs start
+tap "Generate and open"; sleep 5; top; shot 4-open; adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; docs basic
+tap "Tax"; shot 5-tax; tap "Generate and save"; sleep 5; top; shot 6-taxopen; adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; docs tax1
+shot 7-taxafter; tap "Undo"; sleep 2; docs undo
+tap "Generate and save"; sleep 5; adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; docs again
+tap "Share 1 invoice"; sleep 3; shot 8-share; adb shell input keyevent BACK; sleep 1
+adb shell pm disable-user --user 0 com.google.android.apps.docs; sleep 2
+tap "Generate and save"; sleep 4; top; shot 9-noapp; docs noapp
+adb pull /sdcard/Documents out/docs
+adb exec-out "run-as $P cat files/state.json" > out/state.json
 adb logcat -d | grep -E " E AndroidRuntime|QuickInvoice" > out/crash.txt
 true
