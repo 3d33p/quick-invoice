@@ -32,10 +32,13 @@ tap "Service month"; shot 9-month; adb shell input keyevent BACK; sleep 1
 tap "Details"; adb shell input swipe 500 1500 500 300 300; sleep 1; shot 10-details
 tap "Turn on automatic backup"; sleep 3; shot 11-picker
 tap "SAVE"; tap "Save"; sleep 4; shot 12-backup
-adb shell cmd uimode night yes; sleep 3; tap "Invoice"; sleep 1; shot 13-dark
-sleep 4
+tap "Invoice"; tap "Generate and share"; sleep 3; adb shell input keyevent BACK; sleep 6; adb shell input swipe 500 700 500 1700 300; sleep 1; shot 13-undo
+adb shell "cat /sdcard/Download/quick-invoice-backup.json || cat /sdcard/Documents/quick-invoice-backup.json" > out/backup.json
+tap "Undo"; sleep 1; shot 14-undone
+adb push /tmp/state.json /sdcard/Download/old-backup.json
+tap "Details"; tap "Restore"; sleep 3; shot 15-open; tap "old-backup.json"; sleep 3; shot 16-confirm; tap "Restore"; sleep 5; shot 17-restored
 for f in $(adb shell "run-as $P ls files/invoices" | tr -d '\r' | sed 's/ /%/g'); do n=${f//%/ }; adb exec-out "run-as $P cat 'files/invoices/$n'" > "out/${n// /_}"; done
 adb exec-out "run-as $P cat files/state.json" > out/state.json
-adb shell "cat /sdcard/Download/quick-invoice-backup*.json /sdcard/Documents/quick-invoice-backup*.json" > out/backup.json 2>&1
-adb logcat -d | grep -E "AndroidRuntime|QuickInvoice" > out/crash.txt
+adb shell "cat /sdcard/Download/quick-invoice-backup.json || cat /sdcard/Documents/quick-invoice-backup.json" > out/backup2.json
+adb logcat -d | grep -E " E AndroidRuntime|QuickInvoice" > out/crash.txt
 true
