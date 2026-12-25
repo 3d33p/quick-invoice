@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.quickinvoice.core.AppState
@@ -14,7 +15,6 @@ import app.quickinvoice.core.Mode
 import app.quickinvoice.core.advance
 import app.quickinvoice.core.problem
 import app.quickinvoice.core.resolve
-import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -23,17 +23,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface Event {
-    data class Share(val files: List<File>, val type: String) : Event
-    data class Open(val file: File) : Event
+    data class Share(val files: List<Uri>, val type: String) : Event
+
+    /** With [onlyDefault], nothing at all happens when there is no default app for PDFs. */
+    data class Open(val file: Uri, val onlyDefault: Boolean) : Event
     data class Message(val text: String) : Event
 }
 
 /** The invoice made last with a template, so it can be shared again or taken back. */
-data class LastInvoice(val file: File, val number: String, val before: AppState)
+data class LastInvoice(val file: Uri, val number: String, val before: AppState)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val store = (app as App).store
-    private val pdf by lazy { PdfWriter(app) }
+    private val pdfs = (app as App).pdfs
 
     val state = store.state
     val backup = store.backup
@@ -53,6 +55,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // One-off dates belong to the day they were picked, not to the next time the app starts.
         update { it.copy(basic = it.basic.copy(issueDate = null, dueDate = null, month = null)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            pdfs.cleanUp()
+            val gone = state.value.batch.filterNot(pdfs::exists)
+            if (gone.isNotEmpty()) withContext(Dispatchers.Main) { update { it.copy(batch = it.batch - gone.toSet()) } }
+        }
     }
 
     fun update(transform: (AppState) -> AppState) = store.update(transform)
@@ -74,12 +81,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         busy = true
         viewModelScope.launch {
             try {
-                val path = invoice.filePath(if (mode == Mode.TAX) before.batch else emptyList())
-                val file = checkNotNull(store.invoiceFile(path))
-                withContext(Dispatchers.IO) { pdf.write(invoice, file) }
-                update { it.advance(mode, invoice) }
+                val file = withContext(Dispatchers.IO) {
+                    if (mode == Mode.TAX) pdfs.saveToDocuments(invoice) else pdfs.writeTemporary(invoice)
+                }
+                update { it.advance(mode, invoice, savedAs = file.toString()) }
                 last = last + (mode to LastInvoice(file, invoice.number, before))
-                if (mode == Mode.BASIC) open(file) else if (before.shareEachTax) share(listOf(file))
+                open(file, onlyDefault = mode == Mode.TAX)
             } catch (e: Exception) {
                 Log.e("QuickInvoice", "Making the PDF failed", e)
                 message("Couldn't make the PDF: ${e.message ?: "unknown error"}")
@@ -89,7 +96,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Puts the form back to how it was before the last invoice, number included. */
+    /** Puts the form back to how it was before the last invoice, and removes that invoice's PDF. */
     fun undo(mode: Mode) {
         val made = last[mode] ?: return
         update {
@@ -99,11 +106,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         last = last - mode
+        viewModelScope.launch(Dispatchers.IO) { pdfs.delete(made.file) }
         message("Back to ${made.number}")
     }
 
     fun openLast(mode: Mode) {
-        last[mode]?.let { open(it.file) }
+        last[mode]?.let { open(it.file, onlyDefault = false) }
     }
 
     fun shareLast(mode: Mode) {
@@ -111,8 +119,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun shareBatch() {
-        val files = state.value.batch.mapNotNull(store::invoiceFile).filter(File::exists)
-        if (files.isEmpty()) message("Those PDFs are no longer on this phone") else share(files)
+        viewModelScope.launch {
+            val files = withContext(Dispatchers.IO) { state.value.batch.filter(pdfs::exists) }
+            if (files.isEmpty()) message("Those PDFs are no longer on this phone") else share(files.map { it.toUri() })
+        }
     }
 
     fun clearBatch() = update { it.copy(batch = emptyList()) }
@@ -142,7 +152,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun exportBackup() {
         viewModelScope.launch {
             val file = withContext(Dispatchers.IO) { store.exportFile("quick-invoice-backup-$today.json") }
-            _events.send(Event.Share(listOf(file), "application/json"))
+            _events.send(Event.Share(listOf(pdfs.uriFor(file)), "application/json"))
         }
     }
 
@@ -162,11 +172,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         message("Backup restored")
     }
 
-    private fun open(file: File) {
-        _events.trySend(Event.Open(file))
+    private fun open(file: Uri, onlyDefault: Boolean) {
+        _events.trySend(Event.Open(file, onlyDefault))
     }
 
-    private fun share(files: List<File>) {
+    private fun share(files: List<Uri>) {
         _events.trySend(Event.Share(files, "application/pdf"))
     }
 

@@ -25,7 +25,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -114,14 +113,10 @@ fun InvoiceScreen(mode: Mode, state: AppState, model: MainViewModel, modifier: M
             if (model.busy) {
                 LoadingIndicator(Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary)
             } else {
-                AppIcon(if (mode == Mode.BASIC) R.drawable.ic_receipt else R.drawable.ic_share)
+                AppIcon(if (mode == Mode.BASIC) R.drawable.ic_receipt else R.drawable.ic_save)
                 Spacer(Modifier.size(12.dp))
                 Text(
-                    when {
-                        mode == Mode.BASIC -> "Generate and open"
-                        state.shareEachTax -> "Generate and share"
-                        else -> "Generate PDF"
-                    },
+                    if (mode == Mode.BASIC) "Generate and open" else "Generate and save",
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
@@ -170,7 +165,7 @@ private fun LastInvoiceCard(mode: Mode, model: MainViewModel) {
                 Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Made ${last?.number.orEmpty()}", Modifier.weight(1f))
+                Text("${if (mode == Mode.TAX) "Saved" else "Made"} ${last?.number.orEmpty()}", Modifier.weight(1f))
                 TextButton(
                     onClick = { model.undo(mode) },
                     colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
@@ -189,32 +184,21 @@ private fun LastInvoiceCard(mode: Mode, model: MainViewModel) {
 
 @Composable
 private fun BatchCard(state: AppState, model: MainViewModel) {
-    Section(
-        "Batch",
-        action = {
-            if (state.batch.isNotEmpty()) TextButton(onClick = model::clearBatch) { Text("Clear") }
-        },
-    ) {
-        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text("Share each one right away")
-                Text(
-                    "Turn off to make several, then share them together",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(state.shareEachTax, { on -> model.update { it.copy(shareEachTax = on) } })
-        }
-        if (state.batch.isNotEmpty()) {
-            FilledTonalButton(
-                onClick = model::shareBatch,
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                val count = state.batch.size
-                Text(if (count == 1) "Share 1 invoice" else "Share all $count invoices")
-            }
+    if (state.batch.isEmpty()) return
+    Section("Batch", action = { TextButton(onClick = model::clearBatch) { Text("Clear") } }) {
+        Text(
+            "Saved in Documents. Clear only empties this list.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        FilledTonalButton(
+            onClick = model::shareBatch,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            val count = state.batch.size
+            Text(if (count == 1) "Share 1 invoice" else "Share all $count invoices")
         }
     }
 }

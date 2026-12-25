@@ -36,7 +36,7 @@ data class BackupStatus(
  * normally in Google Drive. The mirror needs no Google sign-in: Android grants access to that
  * single file, and the Drive app uploads it.
  */
-class Store(private val context: Context) {
+class Store(private val context: Context, private val pdfs: PdfFiles) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
     private val file = AtomicFile(File(context.filesDir, "state.json"))
@@ -44,12 +44,6 @@ class Store(private val context: Context) {
     private val backupLock = Mutex()
     private val saveLock = Any()
     private var pending: Job? = null
-
-    private val invoiceDir = File(context.filesDir, "invoices").canonicalFile
-
-    /** Paths can come from a restored backup, so they must not lead out of the invoice folder. */
-    fun invoiceFile(path: String): File? =
-        File(invoiceDir, path).canonicalFile.takeIf { it.startsWith(invoiceDir) && it != invoiceDir }
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<AppState> = _state.asStateFlow()
@@ -178,8 +172,8 @@ class Store(private val context: Context) {
     }
 
     fun restore(state: AppState) = update {
-        // PDFs aren't part of the backup, so only list those that exist on this phone.
-        state.copy(batch = state.batch.filter { invoiceFile(it)?.exists() == true })
+        // PDFs aren't part of the backup, so only list those this phone can still open.
+        state.copy(batch = state.batch.filter(pdfs::exists))
     }
 
     // endregion

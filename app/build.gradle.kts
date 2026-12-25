@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "app.quickinvoice"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 37
         versionCode = providers.gradleProperty("VERSION_CODE").get().toInt()
         versionName = providers.gradleProperty("VERSION_NAME").get()
