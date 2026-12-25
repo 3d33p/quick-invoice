@@ -11,6 +11,7 @@ import androidx.core.net.toUri
 import app.quickinvoice.core.Invoice
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 
 /** Where PDFs go: tax invoices are saved to Documents, normal ones only exist temporarily. */
 class PdfFiles(private val context: Context) {
@@ -24,11 +25,27 @@ class PdfFiles(private val context: Context) {
     /** Writes a PDF that other apps can open, but that isn't kept. See [cleanUp]. */
     fun writeTemporary(invoice: Invoice): Uri {
         // A folder per PDF, because an app may still be reading an earlier one with the same name.
-        val file = File(File(temporary, System.currentTimeMillis().toString()), invoice.fileName())
-        file.parentFile?.mkdirs()
+        val file = temporaryFile(invoice.fileName())
         file.outputStream().use { writer.write(invoice, it) }
         return uriFor(file)
     }
+
+    /**
+     * Temporary copies to share. Many apps show a saved PDF's internal number instead of its name,
+     * but read the name of these correctly.
+     */
+    fun copiesForSharing(uris: List<Uri>): List<Uri> = uris.map { uri ->
+        if (uri.authority != MediaStore.AUTHORITY) return@map uri
+        val name = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Invoice.pdf"
+        val copy = temporaryFile(name)
+        val source = resolver.openInputStream(uri) ?: throw IOException("$name can't be read")
+        source.use { input -> copy.outputStream().use { input.copyTo(it) } }
+        uriFor(copy)
+    }
+
+    private fun temporaryFile(name: String) =
+        File(File(temporary, UUID.randomUUID().toString()).apply { mkdirs() }, name)
 
     /** Saves a PDF to the Documents folder, without ever replacing a file that is there. */
     fun saveToDocuments(invoice: Invoice): Uri {
