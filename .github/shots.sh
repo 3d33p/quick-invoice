@@ -22,23 +22,11 @@ adb shell am force-stop $P
 adb push /tmp/state.json /data/local/tmp/state.json; adb shell "run-as $P cp /data/local/tmp/state.json files/state.json"
 adb shell am start -W -n $P/.MainActivity; sleep 4; shot 2-invoice
 adb shell input swipe 500 1500 500 500 300; sleep 1; shot 3-invoice-scrolled
-tap "Generate and share"; sleep 3; shot 4-share; adb shell input keyevent BACK; sleep 1; adb shell input swipe 500 700 500 1700 300; sleep 1; shot 5-after
-tap "Tax"; shot 6-tax
-tap "Generate and share"; sleep 3; adb shell input keyevent BACK; sleep 1
-tap "Generate and share"; sleep 3; adb shell input keyevent BACK; sleep 1; shot 7-tax-batch
-tap "Share all 2 invoices"; sleep 3; shot 8-share-all; adb shell input keyevent BACK; sleep 1
-adb shell input swipe 500 1500 500 900 300; sleep 1
-tap "Service month"; shot 9-month; adb shell input keyevent BACK; sleep 1
-tap "Details"; adb shell input swipe 500 1500 500 300 300; sleep 1; shot 10-details
-tap "Turn on automatic backup"; sleep 3; shot 11-picker
-tap "SAVE"; tap "Save"; sleep 4; shot 12-backup
-tap "Invoice"; tap "Generate and share"; sleep 3; adb shell input keyevent BACK; sleep 6; adb shell input swipe 500 700 500 1700 300; sleep 1; shot 13-undo
-adb shell "cat /sdcard/Download/quick-invoice-backup.json || cat /sdcard/Documents/quick-invoice-backup.json" > out/backup.json
-tap "Undo"; sleep 1; shot 14-undone
-adb push /tmp/state.json /sdcard/Download/old-backup.json
-tap "Details"; tap "Restore"; sleep 3; shot 15-open; tap "old-backup.json"; sleep 3; shot 16-confirm; tap "Restore"; sleep 5; shot 17-restored
-for f in $(adb shell "run-as $P ls files/invoices" | tr -d '\r' | sed 's/ /%/g'); do n=${f//%/ }; adb exec-out "run-as $P cat 'files/invoices/$n'" > "out/${n// /_}"; done
-adb exec-out "run-as $P cat files/state.json" > out/state.json
-adb shell "cat /sdcard/Download/quick-invoice-backup.json || cat /sdcard/Documents/quick-invoice-backup.json" > out/backup2.json
+tap "Generate and open"; sleep 6; shot 4-open; adb shell dumpsys activity activities | grep -m3 -E "topResumedActivity|ResumedActivity" >> out/log.txt
+adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; adb shell input swipe 500 700 500 1700 300; sleep 1; shot 5-after
+adb shell input swipe 500 1900 500 200 200; adb shell input swipe 500 1900 500 200 200; sleep 1; shot 6-terms
+tap "Tax"; tap "Generate and share"; sleep 3; shot 7-taxshare; adb shell input keyevent BACK; sleep 1
+tap "Details"; shot 8-details; tap "Edit your details"; shot 9-edit
+adb shell "run-as $P find files/invoices -type f" > out/files.txt; adb exec-out "run-as $P cat files/state.json" > out/state.json
 adb logcat -d | grep -E " E AndroidRuntime|QuickInvoice" > out/crash.txt
 true
