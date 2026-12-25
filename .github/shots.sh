@@ -16,7 +16,7 @@ Y
 ); echo "tap $1 -> $xy" | tee -a out/log.txt; [ -n "$xy" ] && adb shell input tap $xy; sleep 2; }
 shot() { adb exec-out screencap -p > out/$1.png; }
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb logcat -c
+adb logcat -c; adb shell settings put global hide_error_dialogs 1; sleep 20
 adb shell am start -W -n $P/.MainActivity; sleep 4; shot 1-empty
 adb shell am force-stop $P
 adb push /tmp/state.json /data/local/tmp/state.json; adb shell "run-as $P cp /data/local/tmp/state.json files/state.json"
@@ -24,7 +24,7 @@ adb shell am start -W -n $P/.MainActivity; sleep 4; shot 2-invoice
 adb shell input swipe 500 1500 500 500 300; sleep 1; shot 3-invoice-scrolled
 docs() { echo "== $1" >> out/files.txt; adb shell ls -l /sdcard/Documents >> out/files.txt 2>&1; adb shell "run-as $P find files cache -name '*.pdf'" >> out/files.txt; }
 top() { adb shell dumpsys activity activities | grep -m1 topResumedActivity | tee -a out/log.txt; }
-adb shell "run-as $P mkdir -p files/invoices/0030; run-as $P touch files/invoices/0030/old.pdf"; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 3; docs start
+adb shell "run-as $P mkdir -p files/invoices/0030; run-as $P touch files/invoices/0030/old.pdf"; docs planted; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 3; docs start
 tap "Generate and open"; sleep 5; top; shot 4-open; adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; docs basic
 tap "Tax"; shot 5-tax; tap "Generate and save"; sleep 5; top; shot 6-taxopen; adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; docs tax1
 shot 7-taxafter; tap "Undo"; sleep 2; docs undo
