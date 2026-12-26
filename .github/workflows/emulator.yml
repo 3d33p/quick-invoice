@@ -15,7 +15,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Build minified but debuggable
         run: |
-          mkdir -p out; git worktree add -q /tmp/old v1.2.0; (cd /tmp/old; sed -i 's/debug { applicationIdSuffix = ".debug" }/debug { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }/' app/build.gradle.kts; ./gradlew assembleDebug > /tmp/old.log 2>&1; cp app/build/outputs/apk/debug/app-debug.apk /tmp/old.apk)
+          mkdir -p out; git worktree add -q /tmp/old v1.3.0; (cd /tmp/old; sed -i 's/debug { applicationIdSuffix = ".debug" }/debug { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }/' app/build.gradle.kts; ./gradlew assembleDebug > /tmp/old.log 2>&1; cp app/build/outputs/apk/debug/app-debug.apk /tmp/old.apk)
           sed -i 's/debug { applicationIdSuffix = ".debug" }/debug { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }/' app/build.gradle.kts
           ./gradlew testDebugUnitTest lintDebug assembleDebug > out/build.log 2>&1 || { grep -E "^e: |error:|FAILED|went wrong|^> |Error:" -A3 out/build.log | head -80; echo bad > out/failed; }
       - uses: reactivecircus/android-emulator-runner@v2
