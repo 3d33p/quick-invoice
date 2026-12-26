@@ -3,8 +3,8 @@
 An Android app that fills in and shares PDF invoices in a few taps.
 
 - **Invoice**: the next number, today's date, end-of-month due date and work month are filled in for you. The PDF opens in your PDF app and isn't kept.
-- **Tax**: enter when a payment arrived and the invoice date, number and service period follow. Each PDF is saved to Documents, the form moves to the next month, and a batch can be shared in one go.
-- **Details**: your details and clients, saved once and reused.
+- **Tax** (turn it on in Config): enter when a payment arrived and the invoice date, number and service period follow. Each PDF is saved to Documents or a folder you choose, the form moves to the next month, and a batch can be shared in one go.
+- **Config**: your details and clients, saved once and reused, plus settings.
 - **Backup**: automatic to a file you pick (Google Drive works), or through the share menu.
 
 Every field can be edited. Your data stays on your phone and in the backups you set up.

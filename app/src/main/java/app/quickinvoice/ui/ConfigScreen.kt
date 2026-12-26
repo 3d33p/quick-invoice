@@ -1,5 +1,7 @@
 package app.quickinvoice.ui
 
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -20,6 +23,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,8 +31,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.quickinvoice.BackupStatus
 import app.quickinvoice.MainViewModel
 import app.quickinvoice.R
@@ -37,7 +44,7 @@ import app.quickinvoice.core.Party
 import java.util.UUID
 
 @Composable
-fun DetailsScreen(state: AppState, backup: BackupStatus, model: MainViewModel, modifier: Modifier = Modifier) {
+fun ConfigScreen(state: AppState, backup: BackupStatus, model: MainViewModel, modifier: Modifier = Modifier) {
     // Folded once filled in; a new install starts with the empty fields showing.
     var openSender by rememberSaveable { mutableStateOf(state.sender.name.isBlank()) }
     var openClient by rememberSaveable { mutableStateOf<String?>(null) }
@@ -109,6 +116,7 @@ fun DetailsScreen(state: AppState, backup: BackupStatus, model: MainViewModel, m
             Text("Add client")
         }
 
+        TaxSection(state.taxEnabled, model)
         BackupSection(backup, model)
         Spacer(Modifier.height(16.dp))
     }
@@ -133,6 +141,40 @@ fun DetailsScreen(state: AppState, backup: BackupStatus, model: MainViewModel, m
 }
 
 @Composable
+private fun TaxSection(enabled: Boolean, model: MainViewModel) {
+    val folder by model.taxFolder.collectAsStateWithLifecycle()
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+        if (it != null) model.useTaxFolder(it)
+    }
+    val toggle = { on: Boolean -> model.update { it.copy(taxEnabled = on) } }
+
+    Section("Tax invoices") {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(enabled, role = Role.Switch, onValueChange = toggle)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Show the Tax tab", Modifier.weight(1f))
+            Switch(checked = enabled, onCheckedChange = null)
+        }
+        AnimatedVisibility(enabled) {
+            PickerField(
+                "Save folder",
+                folder ?: "Documents",
+                onClick = { pickFolder.launch(DocumentsFolder) },
+                onReset = if (folder == null) null else ({ model.useTaxFolder(null) }),
+            )
+        }
+    }
+}
+
+/** Where the folder picker starts. */
+private val DocumentsFolder: Uri =
+    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
+
+@Composable
 private fun BackupSection(backup: BackupStatus, model: MainViewModel) {
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
         if (it != null) model.connectBackup(it)
@@ -147,7 +189,7 @@ private fun BackupSection(backup: BackupStatus, model: MainViewModel) {
             when {
                 !backup.connected ->
                     "Pick Google Drive as the place to save, once. After that, the app updates the file by " +
-                        "itself whenever your details, clients or invoice numbers change."
+                        "itself whenever your details, clients, settings or invoice numbers change."
                 backup.failed -> "The last backup to ${backup.fileName} failed. The app will try again."
                 backup.lastBackup == 0L -> "Backing up to ${backup.fileName}"
                 System.currentTimeMillis() - backup.lastBackup < DateUtils.MINUTE_IN_MILLIS ->
