@@ -53,7 +53,9 @@ import app.quickinvoice.core.collapseTokens
 import app.quickinvoice.core.expandTokens
 import app.quickinvoice.core.formatMoney
 import app.quickinvoice.core.hasToken
+import app.quickinvoice.core.label
 import app.quickinvoice.core.resolve
+import app.quickinvoice.core.sender
 import app.quickinvoice.core.withPaymentDate
 import app.quickinvoice.core.withTaxIssueDate
 
@@ -81,24 +83,15 @@ fun InvoiceScreen(mode: Mode, state: AppState, model: MainViewModel, modifier: M
                 onChange = { party -> edit { it.copy(to = party) } },
                 onReset = { edit { it.copy(to = null) } },
             ) {
-                if (state.clients.size > 1) {
-                    val selected = state.client(mode).id
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.clients.forEach { client ->
-                            FilterChip(
-                                selected = client.id == selected,
-                                onClick = { edit { it.copy(clientId = client.id, to = null) } },
-                                label = { Text(client.name.ifBlank { "Unnamed client" }) },
-                            )
-                        }
-                    }
-                }
+                PartyChips(state.clients, state.client(mode)) { id -> edit { it.copy(clientId = id, to = null) } }
             }
             PartySection(
                 "From", invoice.from, overridden = draft.from != null,
                 onChange = { party -> edit { it.copy(from = party) } },
                 onReset = { edit { it.copy(from = null) } },
-            )
+            ) {
+                PartyChips(state.senders, state.sender(mode)) { id -> edit { it.copy(senderId = id, from = null) } }
+            }
             TermsSection(mode, draft, invoice, edit)
             Spacer(Modifier.height(8.dp))
         }
@@ -347,6 +340,21 @@ private fun TokenHint(raw: String, linked: String, offer: String, onAdd: () -> U
         )
     } else {
         AssistChip(onAdd, { Text(offer) }, leadingIcon = { AppIcon(R.drawable.ic_calendar, modifier = Modifier.size(18.dp)) })
+    }
+}
+
+/** Lets the user pick one of several saved parties. */
+@Composable
+private fun PartyChips(parties: List<Party>, selected: Party, onSelect: (String) -> Unit) {
+    if (parties.size < 2) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        parties.forEach { party ->
+            FilterChip(
+                selected = party.id == selected.id,
+                onClick = { onSelect(party.id) },
+                label = { Text(party.label(parties).ifEmpty { "No name yet" }) },
+            )
+        }
     }
 }
 

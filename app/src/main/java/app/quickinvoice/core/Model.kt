@@ -33,6 +33,7 @@ data class Draft(
     val number: String = "",
     val prefix: String = "",
     val currency: String = "$",
+    val senderId: String? = null,
     val clientId: String? = null,
     val items: List<LineItem> = listOf(LineItem()),
     val terms: String = "",
@@ -51,7 +52,10 @@ data class Draft(
 @Serializable
 data class AppState(
     val version: Int = 1,
-    val sender: Party = Party(id = "me"),
+    /** Only read from data written before 1.4, which had a single sender. See [migrated]. */
+    val sender: Party? = null,
+    /** The user's own details, more than one when they invoice under several. */
+    val senders: List<Party> = emptyList(),
     val clients: List<Party> = emptyList(),
     val basic: Draft = Draft(
         number = "0001",
@@ -68,6 +72,12 @@ data class AppState(
     /** Shows the Tax tab and its settings. */
     val taxEnabled: Boolean = false,
 ) {
+    fun migrated(): AppState = when {
+        sender == null -> this
+        senders.isNotEmpty() || sender.copy(id = "") == Party() -> copy(sender = null)
+        else -> copy(sender = null, senders = listOf(sender.copy(id = sender.id.ifEmpty { "me" })))
+    }
+
     fun draft(mode: Mode) = if (mode == Mode.BASIC) basic else tax
     fun withDraft(mode: Mode, draft: Draft) =
         if (mode == Mode.BASIC) copy(basic = draft) else copy(tax = draft)

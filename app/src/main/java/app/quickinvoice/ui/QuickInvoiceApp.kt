@@ -45,7 +45,7 @@ fun QuickInvoiceApp(
     val backup by model.backup.collectAsStateWithLifecycle()
     var tabName by rememberSaveable {
         // Nothing can be generated without a name, so a new install starts in Config.
-        mutableStateOf((if (model.state.value.sender.name.isBlank()) Tab.Config else Tab.Invoice).name)
+        mutableStateOf((if (model.state.value.senders.all { it.name.isBlank() }) Tab.Config else Tab.Invoice).name)
     }
     val tabs = Tab.entries.filter { it != Tab.Tax || state.taxEnabled }
     val tab = tabs.firstOrNull { it.name == tabName } ?: Tab.Invoice

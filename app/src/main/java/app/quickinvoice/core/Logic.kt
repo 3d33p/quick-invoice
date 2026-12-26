@@ -108,8 +108,25 @@ private fun uniqueTaxNumber(base: String, issued: List<String>): String {
     return "$base-$suffix"
 }
 
-fun AppState.client(mode: Mode): Party =
-    clients.firstOrNull { it.id == draft(mode).clientId } ?: clients.firstOrNull() ?: Party()
+fun AppState.client(mode: Mode): Party = clients.chosen(draft(mode).clientId)
+
+fun AppState.sender(mode: Mode): Party = senders.chosen(draft(mode).senderId)
+
+private fun List<Party>.chosen(id: String?) = firstOrNull { it.id == id } ?: firstOrNull() ?: Party()
+
+/** The name of a saved party, with the first detail that sets it apart from others of that name. */
+fun Party.label(all: List<Party>): String {
+    val name = name.trim()
+    val twins = all.filter { it.id != id && it.name.trim() == name }
+    if (name.isEmpty() || twins.isEmpty()) return name
+    val details = listOf<(Party) -> String>(
+        { it.email.trim() },
+        { it.taxNumber.trim() },
+        { it.address.trim().lines().joinToString(", ") { line -> line.trim() } },
+    )
+    val detail = details.firstOrNull { get -> get(this).isNotEmpty() && twins.none { get(it) == get(this) } }
+    return if (detail == null) name else "$name (${detail(this)})"
+}
 
 fun AppState.resolve(mode: Mode, today: LocalDate): Invoice {
     val draft = draft(mode)
@@ -127,7 +144,7 @@ fun AppState.resolve(mode: Mode, today: LocalDate): Invoice {
         issued = issued,
         due = draft.dueDate?.let(LocalDate::parse) ?: YearMonth.from(issued).atEndOfMonth(),
         month = month,
-        from = draft.from ?: sender,
+        from = draft.from ?: sender(mode),
         to = draft.to ?: client(mode),
         currency = draft.currency,
         lines = draft.items.map {
@@ -143,7 +160,7 @@ fun AppState.resolve(mode: Mode, today: LocalDate): Invoice {
 
 /** First thing that stops this invoice from being generated, or null when it is ready. */
 fun Invoice.problem(): String? = when {
-    from.name.isBlank() -> "Add your name in Config first"
+    from.name.isBlank() -> "Add your information in Config first"
     to.name.isBlank() -> "Add a client in Config first"
     number.isBlank() -> "Enter an invoice number"
     lines.none { it.description.isNotBlank() } -> "Describe the work on this invoice"
