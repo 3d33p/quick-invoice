@@ -95,7 +95,7 @@ class Store(private val context: Context, private val pdfs: PdfFiles) {
         if (!file.baseFile.exists()) return AppState()
         val text = file.readFully().decodeToString()
         return try {
-            json.decodeFromString(AppState.serializer(), text)
+            json.decodeFromString(AppState.serializer(), text).migrated()
         } catch (e: IllegalArgumentException) {
             Log.e(TAG, "Stored data is unreadable, keeping a copy", e)
             File(context.filesDir, "state-unreadable.json").writeText(text)
@@ -165,7 +165,7 @@ class Store(private val context: Context, private val pdfs: PdfFiles) {
     /** Reads a backup without applying it, or returns null if the file isn't one. */
     fun readBackup(uri: Uri): AppState? = try {
         val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }.orEmpty()
-        if ("\"sender\"" !in text) null else json.decodeFromString(AppState.serializer(), text)
+        if ("\"basic\"" !in text) null else json.decodeFromString(AppState.serializer(), text).migrated()
     } catch (e: Exception) {
         Log.w(TAG, "Not a readable backup", e)
         null

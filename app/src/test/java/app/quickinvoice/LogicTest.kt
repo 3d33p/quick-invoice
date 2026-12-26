@@ -8,7 +8,7 @@ import java.time.LocalDate
 
 class LogicTest {
     private val base = AppState(
-        sender = Party("me", "Jane Doe", "1 Main St\nTown", "jane@example.com", "TAX123"),
+        senders = listOf(Party("me", "Jane Doe", "1 Main St\nTown", "jane@example.com", "TAX123")),
         clients = listOf(Party("c", "Client GmbH", "2 High St\nBerlin", "hi@example.com")),
     ).let {
         it.copy(
@@ -85,6 +85,32 @@ class LogicTest {
         assertEquals("Invoice - TD-2025-03-28.pdf", invoice.fileName())
         assertEquals("Invoice - TD-2025-03-28 (2).pdf", invoice.fileName(2))
         assertEquals("Invoice - 25-26-007.pdf", invoice.copy(number = "25-26/007").fileName())
+    }
+
+    @Test fun eachTemplateRemembersItsSender() {
+        val studio = Party("studio", "Doe Studio")
+        val state = base.copy(senders = base.senders + studio, tax = base.tax.copy(senderId = "studio"))
+        assertEquals("Jane Doe", state.resolve(Mode.BASIC, day("2025-04-01")).from.name)
+        val invoice = state.resolve(Mode.TAX, day("2025-04-01"))
+        assertEquals("Doe Studio", invoice.from.name)
+        assertEquals("studio", state.advance(Mode.TAX, invoice, "a").tax.senderId)
+        assertEquals("Jane Doe", state.copy(senders = base.senders).resolve(Mode.TAX, day("2025-04-01")).from.name)
+    }
+
+    @Test fun oldSingleSenderIsKept() {
+        val old = AppState(sender = Party("me", "Jane Doe"))
+        assertEquals(listOf(Party("me", "Jane Doe")), old.migrated().senders)
+        assertEquals(old.migrated(), old.migrated().migrated())
+        assertEquals(0, AppState(sender = Party("me")).migrated().senders.size)
+    }
+
+    @Test fun sameNamesAreToldApart() {
+        val all = listOf(
+            Party("a", "Jane Doe", "1 Main St\nTown", "jane@example.com"),
+            Party("b", "Jane Doe", "2 Side St\nTown", "jane@example.com"),
+            Party("c", "Doe Studio"),
+        )
+        assertEquals(listOf("Jane Doe (1 Main St, Town)", "Jane Doe (2 Side St, Town)", "Doe Studio"), all.map { it.label(all) })
     }
 
     @Test fun onlyTaxInvoicesJoinTheBatch() {

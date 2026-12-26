@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -41,93 +43,36 @@ import app.quickinvoice.MainViewModel
 import app.quickinvoice.R
 import app.quickinvoice.core.AppState
 import app.quickinvoice.core.Party
+import app.quickinvoice.core.label
 import java.util.UUID
 
 @Composable
 fun ConfigScreen(state: AppState, backup: BackupStatus, model: MainViewModel, modifier: Modifier = Modifier) {
-    // Folded once filled in; a new install starts with the empty fields showing.
-    var openSender by rememberSaveable { mutableStateOf(state.sender.name.isBlank()) }
-    var openClient by rememberSaveable { mutableStateOf<String?>(null) }
-    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Section(
-            "Your details",
-            action = {
-                IconButton({ openSender = !openSender }) {
-                    if (openSender) AppIcon(R.drawable.ic_check, "Done editing your details")
-                    else AppIcon(R.drawable.ic_edit, "Edit your details")
-                }
-            },
-        ) {
-            AnimatedVisibility(!openSender) {
-                Text(
-                    state.sender.name.ifBlank { "Not filled in yet" },
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-            AnimatedVisibility(openSender) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PartyFields(state.sender) { sender -> model.update { it.copy(sender = sender) } }
-                }
-            }
-        }
-
-        state.clients.forEach { client ->
-            val open = openClient == client.id
-            Section(
-                client.name.ifBlank { "New client" },
-                action = {
-                    IconButton({ deleting = client.id }) {
-                        AppIcon(R.drawable.ic_delete, "Delete ${client.name}")
-                    }
-                    IconButton({ openClient = if (open) null else client.id }) {
-                        if (open) AppIcon(R.drawable.ic_check, "Done editing ${client.name}")
-                        else AppIcon(R.drawable.ic_edit, "Edit ${client.name}")
-                    }
-                },
-            ) {
-                AnimatedVisibility(open) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PartyFields(client) { changed ->
-                            model.update { current ->
-                                current.copy(clients = current.clients.map { if (it.id == client.id) changed else it })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        FilledTonalButton(
-            onClick = {
-                val client = Party(id = UUID.randomUUID().toString())
-                model.update { it.copy(clients = it.clients + client) }
-                openClient = client.id
-            },
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.fillMaxWidth().height(ButtonDefaults.MediumContainerHeight),
-        ) {
-            AppIcon(R.drawable.ic_add)
-            Spacer(Modifier.size(8.dp))
-            Text("Add client")
-        }
-
+        PartyListSection(
+            title = "Your information",
+            addLabel = "Add your information",
+            parties = state.senders,
+            onAdd = { party -> model.update { it.copy(senders = it.senders + party) } },
+            onChange = { party -> model.update { it.copy(senders = it.senders.replacing(party)) } },
+            onDelete = { id -> model.update { it.copy(senders = it.senders.filter { party -> party.id != id }) } },
+        )
+        PartyListSection(
+            title = "Clients",
+            addLabel = "Add client",
+            parties = state.clients,
+            onAdd = { party -> model.update { it.copy(clients = it.clients + party) } },
+            onChange = { party -> model.update { it.copy(clients = it.clients.replacing(party)) } },
+            onDelete = { id -> model.update { it.copy(clients = it.clients.filter { party -> party.id != id }) } },
+        )
         TaxSection(state.taxEnabled, model)
         BackupSection(backup, model)
         Spacer(Modifier.height(16.dp))
     }
 
-    deleting?.let { id ->
-        val name = state.clients.firstOrNull { it.id == id }?.name?.ifBlank { null } ?: "this client"
-        Confirm("Delete $name?", "Invoices you already made aren't affected.", "Delete") { yes ->
-            deleting = null
-            if (yes) model.update { current -> current.copy(clients = current.clients.filter { it.id != id }) }
-        }
-    }
     model.pendingRestore?.let { found ->
         val clients = if (found.clients.size == 1) "1 client" else "${found.clients.size} clients"
         Confirm(
@@ -137,6 +82,68 @@ fun ConfigScreen(state: AppState, backup: BackupStatus, model: MainViewModel, mo
             "Restore",
             model::finishRestore,
         )
+    }
+}
+
+private fun List<Party>.replacing(changed: Party) = map { if (it.id == changed.id) changed else it }
+
+/** Saved parties in one box, each folded to its name until it is edited. */
+@Composable
+private fun PartyListSection(
+    title: String,
+    addLabel: String,
+    parties: List<Party>,
+    onAdd: (Party) -> Unit,
+    onChange: (Party) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    Section(title) {
+        parties.forEachIndexed { index, party ->
+            key(party.id) {
+                val open = openId == party.id
+                val label = party.label(parties).ifEmpty { "No name yet" }
+                if (index > 0) HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    )
+                    IconButton({ deletingId = party.id }) { AppIcon(R.drawable.ic_delete, "Delete $label") }
+                    IconButton({ openId = if (open) null else party.id }) {
+                        if (open) AppIcon(R.drawable.ic_check, "Done editing $label")
+                        else AppIcon(R.drawable.ic_edit, "Edit $label")
+                    }
+                }
+                AnimatedVisibility(open) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { PartyFields(party, onChange) }
+                }
+            }
+        }
+        FilledTonalButton(
+            onClick = {
+                val party = Party(id = UUID.randomUUID().toString())
+                onAdd(party)
+                openId = party.id
+            },
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            AppIcon(R.drawable.ic_add)
+            Spacer(Modifier.size(8.dp))
+            Text(addLabel)
+        }
+    }
+
+    deletingId?.let { id ->
+        val name = parties.firstOrNull { it.id == id }?.label(parties)?.ifEmpty { null } ?: "this entry"
+        Confirm("Delete $name?", "Invoices you already made aren't affected.", "Delete") { yes ->
+            deletingId = null
+            if (yes) onDelete(id)
+        }
     }
 }
 
@@ -189,7 +196,7 @@ private fun BackupSection(backup: BackupStatus, model: MainViewModel) {
             when {
                 !backup.connected ->
                     "Pick Google Drive as the place to save, once. After that, the app updates the file by " +
-                        "itself whenever your details, clients, settings or invoice numbers change."
+                        "itself whenever your information, clients, settings or invoice numbers change."
                 backup.failed -> "The last backup to ${backup.fileName} failed. The app will try again."
                 backup.lastBackup == 0L -> "Backing up to ${backup.fileName}"
                 System.currentTimeMillis() - backup.lastBackup < DateUtils.MINUTE_IN_MILLIS ->
