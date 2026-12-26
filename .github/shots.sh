@@ -15,25 +15,27 @@ if b: x=list(map(int,b[-1])); print((x[0]+x[2])//2,(x[1]+x[3])//2)
 Y
 ); echo "tap $1 -> $xy" | tee -a out/log.txt; [ -n "$xy" ] && adb shell input tap $xy; sleep 2; }
 shot() { adb exec-out screencap -p > out/$1.png; }
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb logcat -c; adb shell settings put global hide_error_dialogs 1; sleep 20
-adb shell am start -W -n $P/.MainActivity; sleep 4; shot 1-empty
-adb shell am force-stop $P
-adb push /tmp/state.json /data/local/tmp/state.json; adb shell "run-as $P cp /data/local/tmp/state.json files/state.json"
-adb shell am start -W -n $P/.MainActivity; sleep 4; shot 2-invoice
-adb shell input swipe 500 1500 500 500 300; sleep 1; shot 3-invoice-scrolled
-docs() { echo "== $1" >> out/files.txt; adb shell ls -l /sdcard/Documents >> out/files.txt 2>&1; adb shell "run-as $P find files cache -name '*.pdf'" >> out/files.txt; }
+docs() { echo "== $1" >> out/files.txt; adb shell find /sdcard/Documents -name "*.pdf" >> out/files.txt 2>&1; }
 top() { adb shell dumpsys activity activities | grep -m1 topResumedActivity | tee -a out/log.txt; }
-adb shell "run-as $P mkdir -p files/invoices/0030; run-as $P touch files/invoices/0030/old.pdf"; docs planted; adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 3; docs start
-tap "Generate and open"; sleep 5; top; shot 4-open; adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; docs basic
-tap "Tax"; shot 5-tax; tap "Generate and save"; sleep 5; top; shot 6-taxopen; adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; docs tax1
-shot 7-taxafter; tap "Undo"; sleep 2; docs undo
-tap "Generate and save"; sleep 5; adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity; sleep 2; docs again
-tap "Share 1 invoice"; sleep 3; shot 8-share; adb shell input keyevent BACK; sleep 1
-adb shell pm disable-user --user 0 com.google.android.apps.docs; sleep 2
-tap "Generate and save"; sleep 4; top; shot 9-noapp; docs noapp
-tap "Share all 2 invoices"; sleep 3; shot 10-shareall; adb shell input keyevent BACK; sleep 1
-adb pull /sdcard/Documents out/docs
+back() { adb shell am force-stop com.google.android.apps.docs; adb shell am start -n $P/.MainActivity >/dev/null; sleep 2; }
+adb install -r /tmp/old.apk
+adb logcat -c; adb shell settings put global hide_error_dialogs 1; sleep 20
+adb push /tmp/state.json /data/local/tmp/state.json; adb shell "run-as $P mkdir -p files; run-as $P cp /data/local/tmp/state.json files/state.json"
+adb shell am start -W -n $P/.MainActivity; sleep 4
+tap "Tax"; tap "Generate and save"; sleep 5; back; tap "Details"; adb shell input keyevent HOME; sleep 3; docs old
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -W -n $P/.MainActivity; sleep 4; top; shot 1-upgraded
+tap "Config"; adb shell input swipe 500 1700 500 500 300; sleep 1; shot 2-config-off
+tap "Show the Tax tab"; sleep 1; shot 3-config-on
+tap "Tax"; shot 4-tax; tap "Generate and save"; sleep 5; top; shot 5-open; back; docs default
+adb shell mkdir -p /sdcard/Documents/Taxes
+tap "Config"; tap "Documents"; sleep 3; shot 6-picker; tap "Taxes"; tap "USE THIS FOLDER"; tap "Use this folder"; tap "ALLOW"; tap "Allow"; sleep 2; shot 7-chosen
+tap "Tax"; tap "Generate and save"; sleep 5; top; shot 8-open; back; docs folder; shot 9-batch
+tap "Share all 3 invoices"; sleep 3; shot 10-share; adb shell input keyevent BACK; sleep 1
+tap "Undo"; sleep 2; docs undo
+adb shell rm -r /sdcard/Documents/Taxes; tap "Generate and save"; sleep 3; shot 11-gone; top; docs gone
+tap "Config"; tap "Reset Save folder to automatic"; tap "Tax"; tap "Generate and save"; sleep 5; back; docs reset
+tap "Config"; tap "Show the Tax tab"; sleep 1; shot 12-off; sleep 3
 adb exec-out "run-as $P cat files/state.json" > out/state.json
 adb logcat -d | grep -E " E AndroidRuntime|QuickInvoice" > out/crash.txt
 true
