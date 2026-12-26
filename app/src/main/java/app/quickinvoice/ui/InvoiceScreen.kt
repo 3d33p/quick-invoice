@@ -187,7 +187,7 @@ private fun BatchCard(state: AppState, model: MainViewModel) {
     if (state.batch.isEmpty()) return
     Section("Batch", action = { TextButton(onClick = model::clearBatch) { Text("Clear") } }) {
         Text(
-            "Saved in Documents. Clear only empties this list.",
+            "Clear only empties this list. The saved PDFs stay.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -372,14 +372,14 @@ private fun PartySection(
     ) {
         top()
         Text(
-            party.name.ifBlank { "Add this in Details" },
+            party.name.ifBlank { "Add this in Config" },
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         AnimatedVisibility(open) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Changes here are for this invoice only. Use Details to change them for good.",
+                    "Changes here are for this invoice only. Use Config to change them for good.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),

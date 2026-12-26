@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 private enum class Tab(val label: String, val title: String, @DrawableRes val icon: Int, @DrawableRes val selected: Int) {
     Invoice("Invoice", "Invoice", R.drawable.ic_receipt, R.drawable.ic_receipt_fill),
     Tax("Tax", "Tax invoices", R.drawable.ic_tax, R.drawable.ic_tax_fill),
-    Details("Details", "Details", R.drawable.ic_details, R.drawable.ic_details_fill),
+    Config("Config", "Config", R.drawable.ic_settings, R.drawable.ic_settings_fill),
 }
 
 @Composable
@@ -43,10 +43,12 @@ fun QuickInvoiceApp(
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val backup by model.backup.collectAsStateWithLifecycle()
-    var tab by rememberSaveable {
-        // Nothing can be generated without a name, so a new install starts in Details.
-        mutableStateOf(if (model.state.value.sender.name.isBlank()) Tab.Details else Tab.Invoice)
+    var tabName by rememberSaveable {
+        // Nothing can be generated without a name, so a new install starts in Config.
+        mutableStateOf((if (model.state.value.sender.name.isBlank()) Tab.Config else Tab.Invoice).name)
     }
+    val tabs = Tab.entries.filter { it != Tab.Tax || state.taxEnabled }
+    val tab = tabs.firstOrNull { it.name == tabName } ?: Tab.Invoice
     val snackbar = remember { SnackbarHostState() }
     val tabStates = rememberSaveableStateHolder()
 
@@ -68,10 +70,10 @@ fun QuickInvoiceApp(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             ShortNavigationBar {
-                Tab.entries.forEach { item ->
+                tabs.forEach { item ->
                     ShortNavigationBarItem(
                         selected = tab == item,
-                        onClick = { tab = item },
+                        onClick = { tabName = item.name },
                         icon = { AppIcon(if (tab == item) item.selected else item.icon) },
                         label = { Text(item.label) },
                     )
@@ -84,7 +86,7 @@ fun QuickInvoiceApp(
             when (tab) {
                 Tab.Invoice -> InvoiceScreen(Mode.BASIC, state, model, modifier)
                 Tab.Tax -> InvoiceScreen(Mode.TAX, state, model, modifier)
-                Tab.Details -> DetailsScreen(state, backup, model, modifier)
+                Tab.Config -> ConfigScreen(state, backup, model, modifier)
             }
         }
     }

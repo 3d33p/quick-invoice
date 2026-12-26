@@ -74,11 +74,17 @@ class LogicTest {
         assertEquals("A {period}", collapseTokens(expandTokens("A {period}", month), month))
     }
 
-    @Test fun filesAreNamedAfterSenderAndMonth() {
+    @Test fun normalFilesAreNamedAfterSenderAndMonth() {
         val invoice = base.resolve(Mode.BASIC, day("2027-01-02"))
         assertEquals("Jane_Doe_2026_December.pdf", invoice.fileName())
-        assertEquals("Jane_Doe_2026_December_2.pdf", invoice.fileName(2))
         assertEquals("Invoice_2026_December.pdf", invoice.copy(from = Party(name = "../")).fileName())
+    }
+
+    @Test fun taxFilesAreNamedAfterTheNumber() {
+        val invoice = base.resolve(Mode.TAX, day("2025-03-31"))
+        assertEquals("Invoice - TD-2025-03-28.pdf", invoice.fileName())
+        assertEquals("Invoice - TD-2025-03-28 (2).pdf", invoice.fileName(2))
+        assertEquals("Invoice - 25-26-007.pdf", invoice.copy(number = "25-26/007").fileName())
     }
 
     @Test fun onlyTaxInvoicesJoinTheBatch() {

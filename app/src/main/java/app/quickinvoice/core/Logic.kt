@@ -79,11 +79,18 @@ data class Invoice(
     val total: BigDecimal get() = subtotal + tax
 
     /**
-     * The sender and the month the work was done in, like Jane_Doe_2026_December.pdf.
+     * Tax invoices are named after their number, like "Invoice - TD-2025-03-28.pdf", and normal ones
+     * after the sender and the month of the work, like "Jane_Doe_2026_December.pdf".
      * [copy] tells apart files that would otherwise share a name.
      */
-    fun fileName(copy: Int = 1): String =
-        from.name.safe() + "_" + month.format(fileMonth) + (if (copy > 1) "_$copy" else "") + ".pdf"
+    fun fileName(copy: Int = 1): String {
+        val name = if (payment != null) {
+            "Invoice - " + number.trim().replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "-")
+        } else {
+            from.name.safe() + "_" + month.format(fileMonth)
+        }
+        return name + (if (copy > 1) " ($copy)" else "") + ".pdf"
+    }
 }
 
 private val fileMonth = DateTimeFormatter.ofPattern("yyyy_MMMM", Locale.ENGLISH)
@@ -136,8 +143,8 @@ fun AppState.resolve(mode: Mode, today: LocalDate): Invoice {
 
 /** First thing that stops this invoice from being generated, or null when it is ready. */
 fun Invoice.problem(): String? = when {
-    from.name.isBlank() -> "Add your name in Details first"
-    to.name.isBlank() -> "Add a client in Details first"
+    from.name.isBlank() -> "Add your name in Config first"
+    to.name.isBlank() -> "Add a client in Config first"
     number.isBlank() -> "Enter an invoice number"
     lines.none { it.description.isNotBlank() } -> "Describe the work on this invoice"
     total.signum() == 0 -> "Enter a price"

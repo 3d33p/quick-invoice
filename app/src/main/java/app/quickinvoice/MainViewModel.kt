@@ -39,6 +39,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val state = store.state
     val backup = store.backup
+    val taxFolder = pdfs.folder
 
     var today: LocalDate by mutableStateOf(LocalDate.now())
         private set
@@ -82,7 +83,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val file = withContext(Dispatchers.IO) {
-                    if (mode == Mode.TAX) pdfs.saveToDocuments(invoice) else pdfs.writeTemporary(invoice)
+                    if (mode == Mode.TAX) pdfs.save(invoice) else pdfs.writeTemporary(invoice)
                 }
                 update { it.advance(mode, invoice, savedAs = file.toString()) }
                 last = last + (mode to LastInvoice(file, invoice.number, before))
@@ -126,6 +127,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearBatch() = update { it.copy(batch = emptyList()) }
+
+    /** Null goes back to Documents. */
+    fun useTaxFolder(tree: Uri?) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { pdfs.useFolder(tree) }
+            if (!ok) message("That folder can't be used. Pick another one.")
+        }
+    }
 
     fun connectBackup(uri: Uri) {
         viewModelScope.launch {

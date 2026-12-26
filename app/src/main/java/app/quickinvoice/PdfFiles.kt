@@ -2,9 +2,12 @@ package app.quickinvoice
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
@@ -12,13 +15,26 @@ import app.quickinvoice.core.Invoice
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-/** Where PDFs go: tax invoices are saved to Documents, normal ones only exist temporarily. */
+/**
+ * Where PDFs go: tax invoices are saved to Documents or a folder the user picked, normal ones only
+ * exist temporarily.
+ */
 class PdfFiles(private val context: Context) {
     private val writer by lazy { PdfWriter(context) }
     private val resolver = context.contentResolver
     private val documents = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     private val temporary = File(context.cacheDir, "pdfs")
+
+    // Not part of AppState and its backup: access to a folder is only valid on this phone.
+    private val prefs = context.getSharedPreferences("folder", Context.MODE_PRIVATE)
+    private val _folder = MutableStateFlow(prefs.getString("name", null))
+
+    /** Name of the folder picked for tax invoices, or null for Documents. */
+    val folder: StateFlow<String?> = _folder.asStateFlow()
 
     fun uriFor(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
@@ -35,9 +51,8 @@ class PdfFiles(private val context: Context) {
      * but read the name of these correctly.
      */
     fun copiesForSharing(uris: List<Uri>): List<Uri> = uris.map { uri ->
-        if (uri.authority != MediaStore.AUTHORITY) return@map uri
-        val name = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Invoice.pdf"
+        if (uri.authority == "${context.packageName}.files") return@map uri
+        val name = File(displayName(uri) ?: "Invoice.pdf").name
         val copy = temporaryFile(name)
         val source = resolver.openInputStream(uri) ?: throw IOException("$name can't be read")
         source.use { input -> copy.outputStream().use { input.copyTo(it) } }
@@ -47,8 +62,66 @@ class PdfFiles(private val context: Context) {
     private fun temporaryFile(name: String) =
         File(File(temporary, UUID.randomUUID().toString()).apply { mkdirs() }, name)
 
-    /** Saves a PDF to the Documents folder, without ever replacing a file that is there. */
-    fun saveToDocuments(invoice: Invoice): Uri {
+    /** Saves tax invoices in [tree] from now on, or in Documents when it is null. */
+    fun useFolder(tree: Uri?): Boolean {
+        if (tree == null) {
+            prefs.edit().clear().apply()
+            _folder.value = null
+            return true
+        }
+        // Access to earlier folders is kept, so invoices saved there can still be opened and shared.
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            resolver.takePersistableUriPermission(tree, flags)
+        } catch (e: SecurityException) {
+            Log.w("QuickInvoice", "This folder doesn't allow lasting access", e)
+            return false
+        }
+        val name = folderName(tree)
+        prefs.edit().putString("uri", tree.toString()).putString("name", name).apply()
+        _folder.value = name
+        return true
+    }
+
+    /** Folders on the phone show their path, like Documents/Invoices, others just their name. */
+    private fun folderName(tree: Uri): String {
+        val id = DocumentsContract.getTreeDocumentId(tree)
+        if (tree.authority == "com.android.externalstorage.documents") {
+            id.substringAfter(':').ifEmpty { null }?.let { return it }
+        }
+        return try {
+            displayName(DocumentsContract.buildDocumentUriUsingTree(tree, id))
+        } catch (e: Exception) { // Providers throw all sorts of things.
+            null
+        } ?: "Chosen folder"
+    }
+
+    private fun displayName(uri: Uri): String? =
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    /** Saves a PDF where the user wants it, without ever replacing a file that is there. */
+    fun save(invoice: Invoice): Uri {
+        val tree = prefs.getString("uri", null)?.toUri() ?: return saveToDocuments(invoice)
+        val file = try {
+            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            // The folder's app adds a number itself when the name is taken.
+            DocumentsContract.createDocument(resolver, parent, "application/pdf", invoice.fileName())
+        } catch (e: Exception) {
+            Log.w("QuickInvoice", "Can't create a file in the chosen folder", e)
+            null
+        } ?: throw IOException("the folder ${folder.value} can't be used. Choose it again in Config.")
+        try {
+            val stream = resolver.openOutputStream(file) ?: throw IOException("the folder isn't writable")
+            stream.use { writer.write(invoice, it) }
+        } catch (e: Exception) {
+            delete(file)
+            throw e
+        }
+        return file
+    }
+
+    private fun saveToDocuments(invoice: Invoice): Uri {
         val name = generateSequence(1) { it + 1 }.map(invoice::fileName).first { !isInDocuments(it) }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -86,8 +159,9 @@ class PdfFiles(private val context: Context) {
 
     fun delete(uri: Uri) {
         try {
-            resolver.delete(uri, null, null)
-        } catch (e: SecurityException) {
+            if (DocumentsContract.isDocumentUri(context, uri)) DocumentsContract.deleteDocument(resolver, uri)
+            else resolver.delete(uri, null, null)
+        } catch (e: Exception) { // Already gone, or access was taken away.
             Log.w("QuickInvoice", "Couldn't delete $uri", e)
         }
     }

@@ -65,6 +65,8 @@ data class AppState(
     /** Content URIs of tax invoices made since the batch was last cleared. */
     val batch: List<String> = emptyList(),
     val issuedTaxNumbers: List<String> = emptyList(),
+    /** Shows the Tax tab and its settings. */
+    val taxEnabled: Boolean = false,
 ) {
     fun draft(mode: Mode) = if (mode == Mode.BASIC) basic else tax
     fun withDraft(mode: Mode, draft: Draft) =
