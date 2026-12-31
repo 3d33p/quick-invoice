@@ -15,12 +15,18 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Build minified but debuggable
         run: |
-          mkdir -p out; git worktree add -q /tmp/old v1.3.0; (cd /tmp/old; sed -i 's/debug { applicationIdSuffix = ".debug" }/debug { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }/' app/build.gradle.kts; ./gradlew assembleDebug > /tmp/old.log 2>&1; cp app/build/outputs/apk/debug/app-debug.apk /tmp/old.apk)
+          mkdir -p out; git worktree add -q /tmp/old v1.4.0; (cd /tmp/old; sed -i 's/debug { applicationIdSuffix = ".debug" }/debug { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }/' app/build.gradle.kts; ./gradlew assembleDebug > /tmp/old.log 2>&1; cp app/build/outputs/apk/debug/app-debug.apk /tmp/old.apk)
           sed -i 's/debug { applicationIdSuffix = ".debug" }/debug { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }/' app/build.gradle.kts
           ./gradlew testDebugUnitTest lintDebug assembleDebug > out/build.log 2>&1 || { grep -E "^e: |error:|FAILED|went wrong|^> |Error:" -A3 out/build.log | head -80; echo bad > out/failed; }
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -E "system-images;android-3[67].*x86_64" > out/images.txt || true
       - uses: reactivecircus/android-emulator-runner@v2
         if: hashFiles('out/failed') == ''
-        with: { api-level: 35, arch: x86_64, profile: pixel_7, target: google_apis, script: bash .github/shots.sh }
+        continue-on-error: true
+        with: { api-level: "37.0", arch: x86_64, profile: pixel_7, target: google_apis_ps16k, script: bash .github/shots.sh a37 }
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: hashFiles('out/failed') == ''
+        continue-on-error: true
+        with: { api-level: 35, arch: x86_64, profile: pixel_7, target: google_apis, script: bash .github/shots.sh a35 }
       - if: always()
         run: |
           git config user.name ci; git config user.email ci@users.noreply.github.com
