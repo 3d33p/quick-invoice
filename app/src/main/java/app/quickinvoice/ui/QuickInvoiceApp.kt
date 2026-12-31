@@ -81,7 +81,6 @@ fun QuickInvoiceApp(
                             onClick = { tabName = item.name },
                             icon = { AppIcon(if (tab == item) item.selected else item.icon) },
                             label = { Text(item.label) },
-                            modifier = Modifier.onLongPress(model::toggleTax),
                         )
                     }
                 }
