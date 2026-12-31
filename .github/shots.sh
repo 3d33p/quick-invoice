@@ -31,19 +31,10 @@ demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/d
 demo enter; demo clock -e hhmm 1000; demo battery -e level 100 -e plugged false; demo network -e wifi show -e level 4 -e mobile hide; demo notifications -e visible false
 mid() { for i in 1 2 3; do look; [ -n "$(at "Remind me to send invoices")" ] && break; adb shell input swipe 500 1500 500 1150 600; sleep 1; done; }
 state() { echo "== $1: alarms=$(adb shell dumpsys alarm | grep -c "$P/.ReminderReceiver\|$P/app.quickinvoice.ReminderReceiver") receiver=$(adb shell dumpsys package $P | tr -d '\r' | grep -A3 enabledComponents: | tr '\n' ' ') services=$(adb shell dumpsys activity services $P | grep -c ServiceRecord) notif=$(adb shell dumpsys notification --noredact | grep -A40 "NotificationRecord.*pkg=$P" | grep -oE 'android.title=String \([^)]*\)|android.text=[^ ]*' | sort -u | tr '\n' ' ') perm=$(adb shell dumpsys package $P | grep -oE 'POST_NOTIFICATIONS: granted=[a-z]*' | head -1)" >> $L; }
-adb root >/dev/null; sleep 3
-start; seen launch; state fresh
-tap Settings; mid; shot settings; seen settings; tap "Remind me to send invoices"; seen dialog; shot dialog
-tap "Don’t allow"; seen denied; shot denied; state denied
-tap "Remind me to send invoices"; tap "Allow"; sleep 1; state on; shot on
-adb shell dumpsys alarm | grep -B1 -A6 "tag=.*ReminderReceiver" | head -12 >> $L
-adb shell settings put global auto_time 0; adb shell settings put system screen_off_timeout 1800000
-adb shell date 012910302027.00 >> $L; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 6; adb shell date >> $L; state jan29
-adb shell dumpsys alarm | grep -A6 "tag=.*ReminderReceiver" | grep -oE "origWhen=[0-9-]+ [0-9:]+" | head -2 >> $L
-adb shell cmd statusbar expand-notifications; sleep 2; shot shade; tap "Send invoices"; sleep 2; seen opened; state after-tap
-adb shell am force-stop $P; state force-stopped; adb shell date 021009002027.00 >> $L; start; state reopened
-adb shell am kill $P; adb shell input keyevent HOME; sleep 2; adb shell am kill $P; adb shell date 022609302027.00 >/dev/null; sleep 3; state feb26-0930; adb shell date 022611302027.00 >/dev/null; sleep 90; state feb26-1130
-start; tap Settings; mid; tap "Remind me to send invoices"; sleep 1; state off
-adb shell date 033012002027.00 >/dev/null; sleep 20; state mar30-off
+pending() { adb shell dumpsys alarm > /tmp/al.txt; echo "== $1: pending=$(grep -A3 "Alarm{.*$P}" /tmp/al.txt | grep -oE 'origWhen=[0-9-]+ [0-9:]+' | tr '\n' ' ') process=$(adb shell pidof $P) receiver=$(adb shell dumpsys package $P | tr -d '\r' | grep -A1 enabledComponents: | tail -1)" >> $L; }
+start; pending fresh; tap Settings; mid; tap "Remind me to send invoices"; tap Allow; sleep 1; pending on
+adb shell input keyevent HOME; sleep 8; adb reboot; sleep 15; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done; sleep 45; pending rebooted-on
+adb shell input keyevent 82; sleep 2; start; tap Settings; mid; tap "Remind me to send invoices"; sleep 1; pending off
+adb shell input keyevent HOME; sleep 8; adb reboot; sleep 15; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done; sleep 45; pending rebooted-off
 adb logcat -d | grep -E " E AndroidRuntime" -A8 > out/crash.txt
 true
