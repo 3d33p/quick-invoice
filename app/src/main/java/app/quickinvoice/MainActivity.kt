@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handle(intent)
         setContent {
             AppTheme {
                 // Keeps scroll positions, open editors and pending file pickers while locked.
@@ -35,6 +36,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** The reminder opens the Invoice tab, whichever tab was open before. */
+    private fun handle(intent: Intent) {
+        if (intent.action == ACTION_SEND_INVOICES) model.showInvoiceTab()
     }
 
     override fun onStart() {
@@ -96,5 +107,9 @@ class MainActivity : ComponentActivity() {
             uris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
         startActivity(Intent.createChooser(intent, null))
+    }
+
+    companion object {
+        const val ACTION_SEND_INVOICES = "app.quickinvoice.SEND_INVOICES"
     }
 }

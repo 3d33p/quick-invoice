@@ -16,6 +16,7 @@ An Android app that makes PDF invoices in a few taps. Free and open source.
 - **Invoice**: the next number, today's date, end-of-month due date and work month are filled in for you. The PDF opens in your PDF app, or goes straight to the share menu, and isn't kept.
 - **Tax** (hidden by default): enter when a payment arrived and the invoice date, number and service period follow. Each PDF is saved to Documents or a folder you choose, the form moves to the next month, and a batch can be shared in one go.
 - **Settings**: your own information (as many sets as you need) and clients, saved once and picked per invoice, plus an optional biometric lock and your own PDF names.
+- **Reminder** (off by default): a notification to send invoices, 2 days before each month ends. It uses no background service.
 - **Backup**: automatic to a file you pick (Google Drive works), or through the share menu.
 
 Every field can be edited.
