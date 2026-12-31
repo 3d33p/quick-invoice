@@ -79,18 +79,26 @@ data class Invoice(
     val total: BigDecimal get() = subtotal + tax
 
     /**
-     * Tax invoices are named after their number, like "Invoice - TD-2025-03-28.pdf", and normal ones
-     * after the sender and the month of the work, like "Jane_Doe_2026_December.pdf".
-     * [copy] tells apart files that would otherwise share a name.
+     * The automatic file name, without ".pdf". Tax invoices are named after their number, like
+     * "Invoice - TD-2025-03-28", and normal ones after the sender and the month of the work, like
+     * "Jane_Doe_2026_December".
      */
-    fun fileName(copy: Int = 1): String {
-        val name = if (payment != null) {
-            "Invoice - " + number.trim().replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "-")
-        } else {
-            from.name.safe() + "_" + month.format(fileMonth)
-        }
-        return name + (if (copy > 1) " ($copy)" else "") + ".pdf"
-    }
+    val defaultName: String
+        get() = if (payment != null) "Invoice - ${number.trim()}" else from.name.safe() + "_" + month.format(fileMonth)
+}
+
+/**
+ * Makes [name] safe to use as a file name and adds ".pdf". [copy] tells apart files that would
+ * otherwise share a name.
+ */
+fun pdfFileName(name: String, copy: Int = 1): String {
+    val clean = name.trim().replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "-")
+        .trim(' ', '.')
+        .take(80) // File systems allow 255 bytes, and some scripts need three per letter.
+        .trim()
+        .ifEmpty { "Invoice" }
+    return clean + (if (copy > 1) " ($copy)" else "") + ".pdf"
 }
 
 private val fileMonth = DateTimeFormatter.ofPattern("yyyy_MMMM", Locale.ENGLISH)
@@ -160,8 +168,8 @@ fun AppState.resolve(mode: Mode, today: LocalDate): Invoice {
 
 /** First thing that stops this invoice from being generated, or null when it is ready. */
 fun Invoice.problem(): String? = when {
-    from.name.isBlank() -> "Add your information in Config first"
-    to.name.isBlank() -> "Add a client in Config first"
+    from.name.isBlank() -> "Add your information in Settings first"
+    to.name.isBlank() -> "Add a client in Settings first"
     number.isBlank() -> "Enter an invoice number"
     lines.none { it.description.isNotBlank() } -> "Describe the work on this invoice"
     total.signum() == 0 -> "Enter a price"

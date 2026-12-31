@@ -6,12 +6,14 @@ import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -31,10 +33,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,7 +52,14 @@ import app.quickinvoice.core.label
 import java.util.UUID
 
 @Composable
-fun ConfigScreen(state: AppState, backup: BackupStatus, model: MainViewModel, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    state: AppState,
+    backup: BackupStatus,
+    model: MainViewModel,
+    lockEnabled: Boolean,
+    onToggleLock: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -68,8 +80,17 @@ fun ConfigScreen(state: AppState, backup: BackupStatus, model: MainViewModel, mo
             onChange = { party -> model.update { it.copy(clients = it.clients.replacing(party)) } },
             onDelete = { id -> model.update { it.copy(clients = it.clients.filter { party -> party.id != id }) } },
         )
-        TaxSection(state.taxEnabled, model)
+        PdfSection(state, model)
+        if (state.taxEnabled) TaxSection(model)
+        Section("Security") {
+            SwitchRow(
+                "Unlock with biometrics",
+                "Asks for your fingerprint, face or screen lock when you open the app",
+                lockEnabled,
+            ) { onToggleLock() }
+        }
         BackupSection(backup, model)
+        AboutSection(model)
         Spacer(Modifier.height(16.dp))
     }
 
@@ -147,33 +168,102 @@ private fun PartyListSection(
     }
 }
 
+/** A setting that is on or off, with the whole row to tap. */
 @Composable
-private fun TaxSection(enabled: Boolean, model: MainViewModel) {
+private fun SwitchRow(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title)
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun PdfSection(state: AppState, model: MainViewModel) {
+    Section("PDF") {
+        SwitchRow(
+            "Preview PDF first",
+            if (state.previewFirst) "The Invoice tab opens the PDF. Turn off to go straight to the share menu."
+            else "The Invoice tab goes straight to the share menu. Turn on to open the PDF instead.",
+            state.previewFirst,
+        ) { on -> model.update { it.copy(previewFirst = on) } }
+        SwitchRow(
+            "Name PDFs myself",
+            "Asks for a file name each time you generate",
+            state.askName,
+        ) { on -> model.update { it.copy(askName = on) } }
+    }
+}
+
+@Composable
+private fun TaxSection(model: MainViewModel) {
     val folder by model.taxFolder.collectAsStateWithLifecycle()
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
         if (it != null) model.useTaxFolder(it)
     }
-    val toggle = { on: Boolean -> model.update { it.copy(taxEnabled = on) } }
-
     Section("Tax invoices") {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .toggleable(enabled, role = Role.Switch, onValueChange = toggle)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Show the Tax tab", Modifier.weight(1f))
-            Switch(checked = enabled, onCheckedChange = null)
+        PickerField(
+            "Save folder",
+            folder ?: "Documents",
+            onClick = { pickFolder.launch(DocumentsFolder) },
+            onReset = if (folder == null) null else ({ model.useTaxFolder(null) }),
+        )
+    }
+}
+
+private const val REPOSITORY = "https://github.com/3d33p/quick-invoice"
+
+@Composable
+private fun AboutSection(model: MainViewModel) {
+    val context = LocalContext.current
+    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    val links = LocalUriHandler.current
+    val open = { url: String ->
+        try {
+            links.openUri(url)
+        } catch (_: IllegalArgumentException) {
+            model.message("No app can open $url")
         }
-        AnimatedVisibility(enabled) {
-            PickerField(
-                "Save folder",
-                folder ?: "Documents",
-                onClick = { pickFolder.launch(DocumentsFolder) },
-                onReset = if (folder == null) null else ({ model.useTaxFolder(null) }),
+    }
+    Section("About") {
+        AboutRow("Version", version)
+        AboutRow("Source code", "GitHub, 3d33p/quick-invoice") { open(REPOSITORY) }
+        AboutRow("What's new", "Changes in each version") { open("$REPOSITORY/releases") }
+        AboutRow("License", "GNU General Public License v3.0") { open("$REPOSITORY/blob/main/LICENSE") }
+    }
+}
+
+@Composable
+private fun AboutRow(title: String, text: String, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (onClick != null) AppIcon(R.drawable.ic_right)
     }
 }
 

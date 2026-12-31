@@ -33,6 +33,9 @@ sealed interface Event {
 /** The invoice made last with a template, so it can be shared again or taken back. */
 data class LastInvoice(val file: Uri, val number: String, val before: AppState)
 
+/** A PDF waiting for the user to name it. */
+data class Naming(val mode: Mode, val suggestion: String)
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val store = (app as App).store
     private val pdfs = (app as App).pdfs
@@ -50,6 +53,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var pendingRestore by mutableStateOf<AppState?>(null)
         private set
 
+    var naming by mutableStateOf<Naming?>(null)
+        private set
+
     private val _events = Channel<Event>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
@@ -65,6 +71,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun update(transform: (AppState) -> AppState) = store.update(transform)
 
+    fun toggleTax() {
+        update { it.copy(taxEnabled = !it.taxEnabled) }
+        message(if (state.value.taxEnabled) "Tax tab is on" else "Tax tab is hidden")
+    }
+
     fun updateDraft(mode: Mode, transform: (Draft) -> Draft) =
         update { it.withDraft(mode, transform(it.draft(mode))) }
 
@@ -76,18 +87,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun generate(mode: Mode) {
         if (busy) return
+        val invoice = state.value.resolve(mode, today)
+        val problem = invoice.problem()
+        when {
+            problem != null -> message(problem)
+            state.value.askName -> naming = Naming(mode, invoice.defaultName)
+            else -> makePdf(mode, invoice.defaultName)
+        }
+    }
+
+    /** Null cancels. A blank name falls back to the automatic one. */
+    fun finishNaming(name: String?) {
+        val waiting = naming ?: return
+        naming = null
+        if (name != null) makePdf(waiting.mode, name.ifBlank { waiting.suggestion })
+    }
+
+    private fun makePdf(mode: Mode, name: String) {
+        if (busy) return
         val before = state.value
         val invoice = before.resolve(mode, today)
-        invoice.problem()?.let { return message(it) }
         busy = true
         viewModelScope.launch {
             try {
                 val file = withContext(Dispatchers.IO) {
-                    if (mode == Mode.TAX) pdfs.save(invoice) else pdfs.writeTemporary(invoice)
+                    if (mode == Mode.TAX) pdfs.save(invoice, name) else pdfs.writeTemporary(invoice, name)
                 }
                 update { it.advance(mode, invoice, savedAs = file.toString()) }
                 last = last + (mode to LastInvoice(file, invoice.number, before))
-                open(file, onlyDefault = mode == Mode.TAX)
+                when {
+                    mode == Mode.TAX -> open(file, onlyDefault = true)
+                    before.previewFirst -> open(file, onlyDefault = false)
+                    else -> share(listOf(file))
+                }
             } catch (e: Exception) {
                 Log.e("QuickInvoice", "Making the PDF failed", e)
                 message("Couldn't make the PDF: ${e.message ?: "unknown error"}")
@@ -197,7 +229,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun message(text: String) {
+    fun message(text: String) {
         _events.trySend(Event.Message(text))
     }
 }

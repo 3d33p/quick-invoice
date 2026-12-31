@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,14 +30,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,15 +112,46 @@ fun InvoiceScreen(mode: Mode, state: AppState, model: MainViewModel, modifier: M
             if (model.busy) {
                 LoadingIndicator(Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary)
             } else {
-                AppIcon(if (mode == Mode.BASIC) R.drawable.ic_receipt else R.drawable.ic_save)
+                AppIcon(
+                    when {
+                        mode == Mode.TAX -> R.drawable.ic_save
+                        state.previewFirst -> R.drawable.ic_receipt
+                        else -> R.drawable.ic_share
+                    },
+                )
                 Spacer(Modifier.size(12.dp))
                 Text(
-                    if (mode == Mode.BASIC) "Generate and open" else "Generate and save",
+                    when {
+                        mode == Mode.TAX -> "Generate and save"
+                        state.previewFirst -> "Generate and open"
+                        else -> "Generate and share"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
         }
     }
+}
+
+@Composable
+fun NameDialog(suggestion: String, onAnswer: (String?) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(suggestion) }
+    AlertDialog(
+        onDismissRequest = { onAnswer(null) },
+        title = { Text("Name this PDF") },
+        text = {
+            TextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("File name") },
+                suffix = { Text(".pdf") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onAnswer(name) }),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onAnswer(name) }) { Text("Generate") } },
+        dismissButton = { TextButton(onClick = { onAnswer(null) }) { Text("Cancel") } },
+    )
 }
 
 @Composable
@@ -380,14 +417,14 @@ private fun PartySection(
     ) {
         top()
         Text(
-            party.name.ifBlank { "Add this in Config" },
+            party.name.ifBlank { "Add this in Settings" },
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         AnimatedVisibility(open) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Changes here are for this invoice only. Use Config to change them for good.",
+                    "Changes here are for this invoice only. Use Settings to change them for good.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),

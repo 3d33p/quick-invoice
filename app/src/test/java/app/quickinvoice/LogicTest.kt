@@ -76,15 +76,20 @@ class LogicTest {
 
     @Test fun normalFilesAreNamedAfterSenderAndMonth() {
         val invoice = base.resolve(Mode.BASIC, day("2027-01-02"))
-        assertEquals("Jane_Doe_2026_December.pdf", invoice.fileName())
-        assertEquals("Invoice_2026_December.pdf", invoice.copy(from = Party(name = "../")).fileName())
+        assertEquals("Jane_Doe_2026_December", invoice.defaultName)
+        assertEquals("Invoice_2026_December", invoice.copy(from = Party(name = "../")).defaultName)
     }
 
     @Test fun taxFilesAreNamedAfterTheNumber() {
-        val invoice = base.resolve(Mode.TAX, day("2025-03-31"))
-        assertEquals("Invoice - TD-2025-03-28.pdf", invoice.fileName())
-        assertEquals("Invoice - TD-2025-03-28 (2).pdf", invoice.fileName(2))
-        assertEquals("Invoice - 25-26-007.pdf", invoice.copy(number = "25-26/007").fileName())
+        assertEquals("Invoice - TD-2025-03-28", base.resolve(Mode.TAX, day("2025-03-31")).defaultName)
+    }
+
+    @Test fun anyNameBecomesASafeFileName() {
+        assertEquals("Invoice - 25-26-007.pdf", pdfFileName("Invoice - 25-26/007"))
+        assertEquals("March (2).pdf", pdfFileName(" March.PDF ", 2))
+        assertEquals("Invoice.pdf", pdfFileName(" .. "))
+        assertEquals("a-b.c.pdf", pdfFileName("a\nb.c"))
+        assertEquals(84, pdfFileName("x".repeat(300)).length)
     }
 
     @Test fun eachTemplateRemembersItsSender() {
