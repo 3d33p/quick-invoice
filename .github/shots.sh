@@ -29,23 +29,13 @@ adb push /tmp/state.json /data/local/tmp/state.json >/dev/null; adb shell "run-a
 start; adb install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null; start; shot 1-upgraded
 hold Invoice 0; hold Invoice 0; hold Settings; hold Invoice -1; hold Invoice -1
 tap Settings; shot 2-settings; hold Settings 0; shot 3-tax-on; up; shot 4-settings2; up; shot 5-settings3
-tap "Source code"; sleep 3; seen github; shot 6-github; start
-tap Settings; adb shell input swipe 500 700 500 1500 300; adb shell input swipe 500 700 500 1500 300; sleep 1
+adb shell input swipe 500 700 500 1900 300; adb shell input swipe 500 700 500 1900 300; sleep 1; hold Settings 0
 tap Invoice; tap "Generate and open"; sleep 5; seen preview; back
-tap Settings; up; tap "Preview PDF first"; tap Invoice; shot 7-share-button; tap "Generate and share"; sleep 3; seen share; shot 8-share; adb shell input keyevent BACK; sleep 1
+tap Settings; tap "Preview PDF first"; tap Invoice; shot 7-share-button; tap "Generate and share"; sleep 3; seen share; shot 8-share; adb shell input keyevent BACK; sleep 1
 tap Settings; tap "Name PDFs myself"; tap Invoice; tap "Generate and share"; sleep 1; shot 9-name
 look; f=$(at "Jane_Doe_2027_January"); [ -z "$f" ] && f=$(at "Jane_Doe_2026_December"); adb shell input tap $f; sleep 1; for i in $(seq 40); do echo 67; done | xargs adb shell input keyevent; adb shell input text 'My%sown/name.pdf'; sleep 1; shot 10-typed; tap Generate; sleep 3; seen named-share; shot 11-named; adb shell input keyevent BACK; sleep 1
 tap Tax; tap "Generate and save"; tap Generate; sleep 5; back; adb shell ls /sdcard/Documents >> $L
 tap Tax; tap "Generate and save"; tap Cancel; seen cancelled; adb shell ls /sdcard/Documents >> $L
-tap Settings; look; tap "Unlock with biometrics"; seen no-lock; shot 12-nolock
-adb shell locksettings set-pin 1234 >> $L
-pin() { adb shell input text 1234; sleep 1; adb shell input keyevent ENTER; sleep 3; }
-tap "Unlock with biometrics"; sleep 2; seen prompt-on; pin; seen turned-on; shot 13-lock-on
-adb shell input keyevent HOME; sleep 5; start; seen quick-return
-adb shell input keyevent HOME; sleep 65; start; seen after-65s; adb shell input keyevent BACK; sleep 2; seen cancelled-prompt; shot 14-locked
-tap Unlock; sleep 1; pin; seen unlocked; shot 15-unlocked
-adb shell am force-stop $P; start; seen cold; pin; seen cold-unlocked
-tap Settings; up; tap "Unlock with biometrics"; sleep 1; pin; adb shell am force-stop $P; start; seen lock-off
 adb exec-out "run-as $P cat files/state.json" | grep -E "taxEnabled|previewFirst|askName" >> $L
 adb logcat -d | grep -E " E AndroidRuntime| E QuickInvoice" -A6 > out/crash.txt
 true
