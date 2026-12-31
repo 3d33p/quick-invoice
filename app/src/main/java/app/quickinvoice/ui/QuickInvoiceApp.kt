@@ -59,6 +59,7 @@ fun QuickInvoiceApp(
             when (event) {
                 is Event.Open -> onOpen(event.file, event.onlyDefault)
                 is Event.Share -> onShare(event.files, event.type)
+                Event.ShowInvoiceTab -> tabName = Tab.Invoice.name
                 is Event.Message -> launch {
                     snackbar.currentSnackbarData?.dismiss()
                     snackbar.showSnackbar(event.text)

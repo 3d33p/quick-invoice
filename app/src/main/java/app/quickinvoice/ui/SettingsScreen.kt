@@ -1,6 +1,8 @@
 package app.quickinvoice.ui
 
+import android.Manifest
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,6 +84,7 @@ fun SettingsScreen(
         )
         PdfSection(state, model)
         if (state.taxEnabled) TaxSection(model)
+        ReminderSection(model)
         Section("Security") {
             SwitchRow(
                 "Unlock with biometrics",
@@ -220,6 +223,29 @@ private fun TaxSection(model: MainViewModel) {
             onClick = { pickFolder.launch(DocumentsFolder) },
             onReset = if (folder == null) null else ({ model.useTaxFolder(null) }),
         )
+    }
+}
+
+@Composable
+private fun ReminderSection(model: MainViewModel) {
+    val reminder = model.reminder
+    val turnOn = {
+        if (reminder.allowed) reminder.turnOn()
+        else model.message("Allow notifications for Quick Invoice in Android's settings first")
+    }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { turnOn() }
+    Section("Reminder") {
+        SwitchRow(
+            "Remind me to send invoices",
+            "A notification 2 days before each month ends",
+            reminder.enabled,
+        ) { on ->
+            when {
+                !on -> reminder.turnOff()
+                Build.VERSION.SDK_INT >= 33 && !reminder.allowed -> askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> turnOn()
+            }
+        }
     }
 }
 

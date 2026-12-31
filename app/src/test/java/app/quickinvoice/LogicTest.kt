@@ -84,6 +84,15 @@ class LogicTest {
         assertEquals("Invoice - TD-2025-03-28", base.resolve(Mode.TAX, day("2025-03-31")).defaultName)
     }
 
+    @Test fun reminderIsTwoDaysBeforeTheMonthEnds() {
+        fun next(now: String) = nextReminder(java.time.LocalDateTime.parse(now)).toString()
+        assertEquals("2027-01-29T10:00", next("2027-01-01T00:53"))
+        assertEquals("2027-01-29T10:00", next("2027-01-29T09:59"))
+        assertEquals("2027-02-26T10:00", next("2027-01-29T10:00"))
+        assertEquals("2028-02-27T10:00", next("2028-02-01T08:00"))
+        assertEquals("2027-01-29T10:00", next("2026-12-31T12:00"))
+    }
+
     @Test fun anyNameBecomesASafeFileName() {
         assertEquals("Invoice - 25-26-007.pdf", pdfFileName("Invoice - 25-26/007"))
         assertEquals("March (2).pdf", pdfFileName(" March.PDF ", 2))

@@ -28,6 +28,7 @@ sealed interface Event {
     /** With [onlyDefault], nothing at all happens when there is no default app for PDFs. */
     data class Open(val file: Uri, val onlyDefault: Boolean) : Event
     data class Message(val text: String) : Event
+    data object ShowInvoiceTab : Event
 }
 
 /** The invoice made last with a template, so it can be shared again or taken back. */
@@ -43,6 +44,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val state = store.state
     val backup = store.backup
     val taxFolder = pdfs.folder
+    val reminder = (app as App).reminder
 
     var today: LocalDate by mutableStateOf(LocalDate.now())
         private set
@@ -81,6 +83,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onResume() {
         today = LocalDate.now()
+        reminder.onResume()
     }
 
     fun onStop() = store.flush()
@@ -227,6 +230,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 message("That PDF is no longer on this phone")
             }
         }
+    }
+
+    fun showInvoiceTab() {
+        _events.trySend(Event.ShowInvoiceTab)
     }
 
     fun message(text: String) {
