@@ -29,11 +29,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null
 adb shell settings put global sysui_demo_allowed 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
 demo enter; demo clock -e hhmm 1000; demo battery -e level 100 -e plugged false; demo network -e wifi show -e level 4 -e mobile hide; demo notifications -e visible false
-start; sleep 2; shot invoice
-up; up; sleep 2; shot parties
-tap Settings; sleep 2; shot settings; up; up; sleep 2; shot settings2
-adb shell input swipe 500 700 500 1900 300; adb shell input swipe 500 700 500 1900 300; sleep 1; tap "Name PDFs myself"; tap Invoice; adb shell input swipe 500 700 500 1900 300; adb shell input swipe 500 700 500 1900 300; tap "Generate and open"; sleep 2; shot name
-tap Generate; sleep 4
-for n in $(adb shell "run-as $P find cache/pdfs -name '*.pdf'" | tr -d '\r'); do adb exec-out "run-as $P cat '$n'" > out/invoice.pdf; echo "$n" >> $L; done
+start; hold Invoice -1; hold Settings; hold Invoice -1; hold Invoice 0; hold Tax; hold Invoice 0; shot end
+adb shell dumpsys package $P | grep -A8 "requested permissions" >> $L
 adb logcat -d | grep -E " E AndroidRuntime" > out/crash.txt
 true
