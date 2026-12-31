@@ -15,6 +15,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,20 +32,22 @@ import kotlinx.coroutines.launch
 private enum class Tab(val label: String, val title: String, @DrawableRes val icon: Int, @DrawableRes val selected: Int) {
     Invoice("Invoice", "Invoice", R.drawable.ic_receipt, R.drawable.ic_receipt_fill),
     Tax("Tax", "Tax invoices", R.drawable.ic_tax, R.drawable.ic_tax_fill),
-    Config("Config", "Config", R.drawable.ic_settings, R.drawable.ic_settings_fill),
+    Settings("Settings", "Settings", R.drawable.ic_settings, R.drawable.ic_settings_fill),
 }
 
 @Composable
 fun QuickInvoiceApp(
     model: MainViewModel,
+    lockEnabled: Boolean,
+    onToggleLock: () -> Unit,
     onOpen: (Uri, Boolean) -> Unit,
     onShare: (List<Uri>, String) -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val backup by model.backup.collectAsStateWithLifecycle()
     var tabName by rememberSaveable {
-        // Nothing can be generated without a name, so a new install starts in Config.
-        mutableStateOf((if (model.state.value.senders.all { it.name.isBlank() }) Tab.Config else Tab.Invoice).name)
+        // Nothing can be generated without a name, so a new install starts in Settings.
+        mutableStateOf((if (model.state.value.senders.all { it.name.isBlank() }) Tab.Settings else Tab.Invoice).name)
     }
     val tabs = Tab.entries.filter { it != Tab.Tax || state.taxEnabled }
     val tab = tabs.firstOrNull { it.name == tabName } ?: Tab.Invoice
@@ -64,18 +67,23 @@ fun QuickInvoiceApp(
         }
     }
 
+    model.naming?.let { NameDialog(it.suggestion, model::finishNaming) }
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text(tab.title) }) },
+        topBar = { TopAppBar(title = { Text(tab.title, Modifier.onLongPress(model::toggleTax)) }) },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             ShortNavigationBar {
                 tabs.forEach { item ->
-                    ShortNavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tabName = item.name },
-                        icon = { AppIcon(if (tab == item) item.selected else item.icon) },
-                        label = { Text(item.label) },
-                    )
+                    key(item) {
+                        ShortNavigationBarItem(
+                            selected = tab == item,
+                            onClick = { tabName = item.name },
+                            icon = { AppIcon(if (tab == item) item.selected else item.icon) },
+                            label = { Text(item.label) },
+                            modifier = Modifier.onLongPress(model::toggleTax),
+                        )
+                    }
                 }
             }
         },
@@ -85,7 +93,7 @@ fun QuickInvoiceApp(
             when (tab) {
                 Tab.Invoice -> InvoiceScreen(Mode.BASIC, state, model, modifier)
                 Tab.Tax -> InvoiceScreen(Mode.TAX, state, model, modifier)
-                Tab.Config -> ConfigScreen(state, backup, model, modifier)
+                Tab.Settings -> SettingsScreen(state, backup, model, lockEnabled, onToggleLock, modifier)
             }
         }
     }

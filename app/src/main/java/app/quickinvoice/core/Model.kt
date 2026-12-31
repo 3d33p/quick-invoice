@@ -71,6 +71,10 @@ data class AppState(
     val issuedTaxNumbers: List<String> = emptyList(),
     /** Shows the Tax tab and its settings. */
     val taxEnabled: Boolean = false,
+    /** Opens a normal invoice's PDF after making it, instead of the share menu. */
+    val previewFirst: Boolean = true,
+    /** Asks for a file name before making each PDF. */
+    val askName: Boolean = false,
 ) {
     fun migrated(): AppState = when {
         sender == null -> this

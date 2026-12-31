@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import app.quickinvoice.core.Invoice
+import app.quickinvoice.core.pdfFileName
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -39,9 +40,9 @@ class PdfFiles(private val context: Context) {
     fun uriFor(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
     /** Writes a PDF that other apps can open, but that isn't kept. See [cleanUp]. */
-    fun writeTemporary(invoice: Invoice): Uri {
+    fun writeTemporary(invoice: Invoice, name: String): Uri {
         // A folder per PDF, because an app may still be reading an earlier one with the same name.
-        val file = temporaryFile(invoice.fileName())
+        val file = temporaryFile(pdfFileName(name))
         file.outputStream().use { writer.write(invoice, it) }
         return uriFor(file)
     }
@@ -101,16 +102,16 @@ class PdfFiles(private val context: Context) {
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
 
     /** Saves a PDF where the user wants it, without ever replacing a file that is there. */
-    fun save(invoice: Invoice): Uri {
-        val tree = prefs.getString("uri", null)?.toUri() ?: return saveToDocuments(invoice)
+    fun save(invoice: Invoice, name: String): Uri {
+        val tree = prefs.getString("uri", null)?.toUri() ?: return saveToDocuments(invoice, name)
         val file = try {
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             // The folder's app adds a number itself when the name is taken.
-            DocumentsContract.createDocument(resolver, parent, "application/pdf", invoice.fileName())
+            DocumentsContract.createDocument(resolver, parent, "application/pdf", pdfFileName(name))
         } catch (e: Exception) {
             Log.w("QuickInvoice", "Can't create a file in the chosen folder", e)
             null
-        } ?: throw IOException("the folder ${folder.value} can't be used. Choose it again in Config.")
+        } ?: throw IOException("the folder ${folder.value} can't be used. Choose it again in Settings.")
         try {
             val stream = resolver.openOutputStream(file) ?: throw IOException("the folder isn't writable")
             stream.use { writer.write(invoice, it) }
@@ -121,10 +122,10 @@ class PdfFiles(private val context: Context) {
         return file
     }
 
-    private fun saveToDocuments(invoice: Invoice): Uri {
-        val name = generateSequence(1) { it + 1 }.map(invoice::fileName).first { !isInDocuments(it) }
+    private fun saveToDocuments(invoice: Invoice, name: String): Uri {
+        val fileName = generateSequence(1) { it + 1 }.map { pdfFileName(name, it) }.first { !isInDocuments(it) }
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
             put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS)
             put(MediaStore.MediaColumns.IS_PENDING, 1)

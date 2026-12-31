@@ -10,26 +10,52 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import app.quickinvoice.ui.AppTheme
+import app.quickinvoice.ui.LockScreen
 import app.quickinvoice.ui.QuickInvoiceApp
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels()
+    private val lock get() = (application as App).lock
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { AppTheme { QuickInvoiceApp(model, ::open, ::share) } }
+        setContent {
+            AppTheme {
+                // Keeps scroll positions, open editors and pending file pickers while locked.
+                val holder = rememberSaveableStateHolder()
+                if (lock.locked) {
+                    LockScreen(onUnlock = { lock.unlock(this) })
+                } else {
+                    holder.SaveableStateProvider("app") {
+                        QuickInvoiceApp(model, lock.enabled, ::toggleLock, ::open, ::share)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lock.onStart()
     }
 
     override fun onResume() {
         super.onResume()
         model.onResume()
+        lock.onResume(this)
     }
 
     override fun onStop() {
         super.onStop()
         model.onStop()
+        lock.onStop()
+    }
+
+    private fun toggleLock() {
+        if (!lock.toggle(this)) model.message("Set up a fingerprint or screen lock in Android's settings first")
     }
 
     /**
