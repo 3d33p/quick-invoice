@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
@@ -81,7 +80,7 @@ fun QuickInvoiceApp(
             }
         },
     ) { padding ->
-        val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
+        val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).keyboardPadding()
         tabStates.SaveableStateProvider(tab.name) {
             when (tab) {
                 Tab.Invoice -> InvoiceScreen(Mode.BASIC, state, model, modifier)
