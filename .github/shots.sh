@@ -1,9 +1,8 @@
 M=app.quickinvoice.MainActivity
 cat > /tmp/state.json <<'J'
-{"senders":[{"id":"me","name":"Jane Doe","address":"1 Main Street\nSpringfield","email":"jane@example.com","taxNumber":"TAX12345"}],
-"clients":[{"id":"a","name":"Example GmbH","address":"Berlin","email":"hi@example.com"}],
-"basic":{"number":"0031","items":[{"description":"Programming in {month}","price":"1000"}]},
-"tax":{"prefix":"TD-","items":[{"description":"Software Development Services","price":"1000"}],"paymentDate":"2025-03-31"}}
+{"senders":[{"id":"me","name":"Jane Doe","address":"123 Example Street\nSampletown","email":"jane@example.com"},{"id":"st","name":"Doe Studio","address":"5 Sample Road\nSampletown","email":"studio@example.com"}],
+"clients":[{"id":"a","name":"Acme Example Ltd","address":"42 Placeholder Avenue\nExample City","email":"accounts@example.com"},{"id":"b","name":"Sample & Co","address":"1 Test Lane\nExample City","email":"hello@example.com"}],
+"basic":{"number":"0007","items":[{"description":"Design work in {month}","quantity":"3","price":"25"}],"terms":"Thank you for your business."}}
 J
 look() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml; }
 at() { python3 - "$1" "${2:--1}" <<'Y'
@@ -26,16 +25,15 @@ adb install -r /tmp/old.apk >/dev/null
 P=$(adb shell pm list packages | tr -d '\r' | grep -o "app.quickinvoice.*" | head -1); echo "$P" >> $L
 adb shell settings put global hide_error_dialogs 1; sleep 20; adb logcat -c
 adb push /tmp/state.json /data/local/tmp/state.json >/dev/null; adb shell "run-as $P mkdir -p files; run-as $P cp /data/local/tmp/state.json files/state.json"
-start; adb install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null; start; shot 1-upgraded
-hold Invoice 0; hold Invoice 0; hold Settings; hold Invoice -1; hold Invoice -1
-tap Settings; shot 2-settings; hold Settings 0; shot 3-tax-on; up; shot 4-settings2; up; shot 5-settings3
-adb shell input swipe 500 700 500 1900 300; adb shell input swipe 500 700 500 1900 300; sleep 1; hold Settings 0
-tap Invoice; tap "Generate and open"; sleep 5; seen preview; back
-tap Settings; tap "Preview PDF first"; tap Invoice; shot 7-share-button; tap "Generate and share"; sleep 3; seen share; shot 8-share; adb shell input keyevent BACK; sleep 1
-tap Settings; tap "Name PDFs myself"; tap Invoice; tap "Generate and share"; sleep 1; shot 9-name
-look; f=$(at "Jane_Doe_2027_January"); [ -z "$f" ] && f=$(at "Jane_Doe_2026_December"); adb shell input tap $f; sleep 1; for i in $(seq 40); do echo 67; done | xargs adb shell input keyevent; adb shell input text 'My%sown/name.pdf'; sleep 1; shot 10-typed; tap Generate; sleep 3; seen named-share; shot 11-named; adb shell input keyevent BACK; sleep 1
-tap Tax; tap "Generate and save"; tap Generate; sleep 5; back; adb shell ls /sdcard/Documents >> $L
-tap Tax; tap "Generate and save"; tap Cancel; seen cancelled; adb shell ls /sdcard/Documents >> $L
-adb exec-out "run-as $P cat files/state.json" | grep -E "taxEnabled|previewFirst|askName" >> $L
-adb logcat -d | grep -E " E AndroidRuntime| E QuickInvoice" -A6 > out/crash.txt
+adb install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null
+adb shell settings put global sysui_demo_allowed 1
+demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
+demo enter; demo clock -e hhmm 1000; demo battery -e level 100 -e plugged false; demo network -e wifi show -e level 4 -e mobile hide; demo notifications -e visible false
+start; sleep 2; shot invoice
+up; up; sleep 2; shot parties
+tap Settings; sleep 2; shot settings; up; up; sleep 2; shot settings2
+adb shell input swipe 500 700 500 1900 300; adb shell input swipe 500 700 500 1900 300; sleep 1; tap "Name PDFs myself"; tap Invoice; adb shell input swipe 500 700 500 1900 300; adb shell input swipe 500 700 500 1900 300; tap "Generate and open"; sleep 2; shot name
+tap Generate; sleep 4
+for n in $(adb shell "run-as $P find cache/pdfs -name '*.pdf'" | tr -d '\r'); do adb exec-out "run-as $P cat '$n'" > out/invoice.pdf; echo "$n" >> $L; done
+adb logcat -d | grep -E " E AndroidRuntime" > out/crash.txt
 true
