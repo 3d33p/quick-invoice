@@ -28,13 +28,8 @@ run() { V=$1
   adb push /tmp/state.json /data/local/tmp/state.json >/dev/null; adb shell "run-as $P mkdir -p files; run-as $P cp /data/local/tmp/state.json files/state.json"
   start; sleep 4; tap "Config"; tap "Edit Jane Doe"; report baseline; f=$(at "jane@example.com"); echo "field $f" >> out/kb.txt
   adb shell input tap $f; report typing; adb exec-out screencap -p > out/$T-$V-typing.png
-  adb shell input keyevent BACK; report back
-  for d in 0 0.05 0.15 0.3; do look; f=$(at "jane@example.com"); [ -z "$f" ] && f=$(at "Email")
-    adb shell "input tap $f; sleep $d; input keyevent HOME"; sleep 2; start; sleep 1; report "home-after-$d"
-    adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent BACK; report "then-back"; }; done
-  look; f=$(at "jane@example.com"); adb shell input tap $f; sleep 2; adb shell "input keyevent BACK; input keyevent HOME"; sleep 2; start; report back-and-home
-  look; f=$(at "jane@example.com"); adb shell input tap $f; sleep 2; adb shell input keyevent SLEEP; sleep 2; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2; report screen-off
-  adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent BACK; report "then-back"; }
+  adb shell input keyevent BACK; report back; adb exec-out screencap -p > out/$T-$V-closed.png
+  look; f=$(at "Jane Doe"); adb shell input tap $f; sleep 1; look; f=$(at "jane@example.com"); [ -n "$f" ] && adb shell input tap $f; report typing-again; adb shell input keyevent BACK; report back-again
   adb exec-out screencap -p > out/$T-$V-end.png; }
 adb shell settings put global hide_error_dialogs 1; sleep 20
 echo "$T sdk $(adb shell getprop ro.build.version.sdk)" >> out/kb.txt
