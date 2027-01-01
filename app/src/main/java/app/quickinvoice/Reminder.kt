@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import app.quickinvoice.core.nextReminder
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 
@@ -33,6 +34,10 @@ class Reminder(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
     var enabled by mutableStateOf(prefs.getBoolean("enabled", false))
+        private set
+
+    /** Kept when the reminder is turned off, so it's still there the next time. */
+    var time: LocalTime by mutableStateOf(LocalTime.ofSecondOfDay(prefs.getInt("minute", DEFAULT_MINUTE) * 60L))
         private set
 
     /** False when notifications are blocked for the app, or for this reminder alone. */
@@ -52,17 +57,26 @@ class Reminder(private val context: Context) {
 
     fun turnOff() {
         enabled = false
-        prefs.edit().clear().apply()
+        prefs.edit().remove("enabled").remove("due").apply()
         alarms.cancel(alarm())
         alarm().cancel()
         notifications.cancel(NOTIFICATION)
         setReceiver(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
     }
 
-    /** Turns itself off when notifications were blocked, and repairs an alarm lost to a force stop. */
+    fun changeTime(new: LocalTime) {
+        time = new
+        prefs.edit().putInt("minute", new.toSecondOfDay() / 60).apply()
+        if (enabled) schedule()
+    }
+
+    /**
+     * Turns itself off when notifications were blocked, and repairs an alarm lost to a force stop.
+     * A reminder that is due but that Android is still holding back shows now, instead of being lost.
+     */
     fun onResume() {
         if (!enabled) return
-        if (allowed) schedule() else turnOff()
+        if (allowed) onWake() else turnOff()
     }
 
     /** Runs when the alarm is due, and after a restart, an app update or a clock change. */
@@ -76,9 +90,9 @@ class Reminder(private val context: Context) {
     }
 
     private fun schedule() {
-        val due = nextReminder(LocalDateTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val due = nextReminder(LocalDateTime.now(), time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         prefs.edit().putLong("due", due).apply()
-        // Not exact to the minute, which would need another permission.
+        // Up to about an hour late, but also while the phone sleeps. Exact needs another permission.
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, alarm())
     }
 
@@ -111,6 +125,7 @@ class Reminder(private val context: Context) {
     private companion object {
         const val CHANNEL = "reminder"
         const val NOTIFICATION = 1
+        const val DEFAULT_MINUTE = 10 * 60
     }
 }
 

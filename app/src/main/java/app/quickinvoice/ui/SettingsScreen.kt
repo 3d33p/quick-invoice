@@ -246,6 +246,9 @@ private fun ReminderSection(model: MainViewModel) {
                 else -> turnOn()
             }
         }
+        AnimatedVisibility(reminder.enabled) {
+            TimeField("Time", reminder.time, reminder::changeTime)
+        }
     }
 }
 

@@ -6,6 +6,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -14,9 +15,9 @@ import java.util.Locale
 /** Until this day of the month, a basic invoice is assumed to bill the previous month. */
 const val PREVIOUS_MONTH_UNTIL = 7
 
-/** The first 10:00 after [now] that falls two days before the last day of a month. */
-fun nextReminder(now: LocalDateTime): LocalDateTime {
-    fun inMonth(month: YearMonth) = month.atEndOfMonth().minusDays(2).atTime(10, 0)
+/** The first [time] after [now] that falls two days before the last day of a month. */
+fun nextReminder(now: LocalDateTime, time: LocalTime): LocalDateTime {
+    fun inMonth(month: YearMonth) = month.atEndOfMonth().minusDays(2).atTime(time)
     val month = YearMonth.from(now)
     return inMonth(month).takeIf { it > now } ?: inMonth(month.plusMonths(1))
 }
