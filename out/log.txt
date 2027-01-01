@@ -1,0 +1,21 @@
+app.quickinvoice
+tap Settings -> 810 2300
+tap Remind me to send invoices -> 373 2132
+tap Allow -> 540 1342
+== old-version-on: pending=origWhen=2027-01-29 10:00:00  process=3761 receiver=        app.quickinvoice.ReminderReceiver
+== updated: pending=origWhen=2027-01-29 10:00:00  process=4754 receiver=        app.quickinvoice.ReminderReceiver
+tap Settings -> 810 2300
+tap 10:00 AM -> 221 2096
+dialog: ['Reminder time', 'Select hour', '10', "10 o'clock", 'Select minutes', '00', '0 minutes', 'Select AM or PM', 'AM', 'PM', "12 o'clock", "1 o'clock", "2 o'clock", "3 o'clock", "4 o'clock", "5 o'clock", "6 o'clock", "7 o'clock", "8 o'clock", "9 o'clock", "10 o'clock", "11 o'clock", 'OK', 'Cancel']
+tap PM -> 829 845
+tap OK -> 821 1851
+== set-pm: pending=origWhen=2027-01-29 22:00:00  process=4754 receiver=        app.quickinvoice.ReminderReceiver
+tap Remind me to send invoices -> 373 1896
+== off: pending= process=4754 receiver=
+tap Remind me to send invoices -> 373 1896
+== on-again: pending=origWhen=2027-01-29 22:00:00  process=4754 receiver=        app.quickinvoice.ReminderReceiver
+on-again: ['Add your information', 'Clients', 'Acme Example Ltd', 'Delete Acme Example Ltd', 'Edit Acme Example Ltd', 'Sample &amp; Co', 'Delete Sample &amp; Co', 'Edit Sample &amp; Co', 'Add client', 'PDF', 'Preview PDF first', 'The Invoice tab opens the PDF. Turn off to go straight to the share menu.', 'Name PDFs myself', 'Asks for a file name each time you generate', 'Reminder', 'Remind me to send invoices', 'A notification 2 days before each month ends', 'Time', '10:00 PM', 'Settings', 'Invoice', 'Settings']
+== jan29-1030: pending=origWhen=2027-01-29 22:00:00  process=4754 receiver=        app.quickinvoice.ReminderReceiver
+   notif 1030: 
+== jan29-2205: pending=origWhen=2027-02-26 22:00:00  process=4754 receiver=        app.quickinvoice.ReminderReceiver
+   notif 2205: android.title=String (Send invoices) 
