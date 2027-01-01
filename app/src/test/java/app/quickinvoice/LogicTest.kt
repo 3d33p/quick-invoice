@@ -85,10 +85,12 @@ class LogicTest {
     }
 
     @Test fun reminderIsTwoDaysBeforeTheMonthEnds() {
-        fun next(now: String) = nextReminder(java.time.LocalDateTime.parse(now)).toString()
+        fun next(now: String, time: String = "10:00") =
+            nextReminder(java.time.LocalDateTime.parse(now), java.time.LocalTime.parse(time)).toString()
         assertEquals("2027-01-29T10:00", next("2027-01-01T00:53"))
         assertEquals("2027-01-29T10:00", next("2027-01-29T09:59"))
         assertEquals("2027-02-26T10:00", next("2027-01-29T10:00"))
+        assertEquals("2027-01-29T21:30", next("2027-01-29T10:00", "21:30"))
         assertEquals("2028-02-27T10:00", next("2028-02-01T08:00"))
         assertEquals("2027-01-29T10:00", next("2026-12-31T12:00"))
     }

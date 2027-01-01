@@ -1,5 +1,6 @@
 package app.quickinvoice.ui
 
+import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
@@ -24,8 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -47,6 +51,7 @@ import app.quickinvoice.R
 import app.quickinvoice.core.Party
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.Month
 import java.time.YearMonth
 import java.time.ZoneOffset
@@ -190,6 +195,29 @@ fun DateField(
         },
         dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
     ) { DatePicker(picker) }
+}
+
+@Composable
+fun TimeField(label: String, time: LocalTime, onPick: (LocalTime) -> Unit) {
+    val context = LocalContext.current
+    val is24Hour = DateFormat.is24HourFormat(context)
+    var open by remember { mutableStateOf(false) }
+    val text = time.format(DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", Locale.ENGLISH))
+    PickerField(label, text, { open = true })
+    if (!open) return
+    val picker = rememberTimePickerState(time.hour, time.minute, is24Hour)
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("Reminder time") },
+        text = { TimePicker(picker) },
+        confirmButton = {
+            TextButton(onClick = {
+                open = false
+                onPick(LocalTime.of(picker.hour, picker.minute))
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+    )
 }
 
 @Composable
